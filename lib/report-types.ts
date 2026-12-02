@@ -55,6 +55,8 @@ export interface WalletReport {
   assumptions: { fee: number; participation: number; deepTokens: number };
   sources: Source[];
   warnings: string[];
+  /** True when the time budget ran out before every secondary call returned. */
+  partial: boolean;
 }
 
 export interface QuoteResponse {

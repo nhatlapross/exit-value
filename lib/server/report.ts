@@ -11,6 +11,9 @@ import { getMintAuthorities } from "./solana";
 export const DEEP_TOKENS = 20;
 export const QUOTE_TOKENS = 10;
 const EVENT_POOLS_PER_TOKEN = 3;
+/** Total time budget for one report; secondary data that arrives later is skipped (and cached). */
+const BUDGET_MS = 4300;
+const MIN_WAIT_MS = 300;
 
 const SRC = {
   balances: "CoinGecko GET /onchain/wallets/{address}/balances",
@@ -39,6 +42,7 @@ function toPoolInput(p: CgPool): PoolInput {
 
 export async function buildReport(address: string): Promise<WalletReport> {
   const now = new Date();
+  const started = Date.now();
   const warnings: string[] = [];
   const sources: Source[] = [];
 
@@ -56,13 +60,14 @@ export async function buildReport(address: string): Promise<WalletReport> {
     .sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
   const deepSet = new Set(page1Priced.filter((b) => !BASE_ASSET_MINTS.has(b.address)).slice(0, DEEP_TOKENS).map((b) => b.address));
 
-  // Page 2 (smaller holdings) and the RPC mint lookup run in parallel with the pool analysis.
+  // Page 2 (smaller holdings) and the RPC mint lookups run in parallel with the pool analysis.
+  const splPriced = (rows: CgBalance[]) => rows.filter((b) => b.token_type === "spl" && parseNum(b.price_usd) && parseNum(b.value_usd)).map((b) => b.address);
+  const auth1P = getMintAuthorities(splPriced(bal.balances)).catch(() => new Map<string, never>());
   const restP = (async () => {
     const extra = bal.total_holdings > 100 ? await getWalletBalancesPage(address, 2).catch(() => null) : null;
-    const all = extra ? bal.balances.concat(extra.balances) : bal.balances;
-    const mints = all.filter((b) => b.token_type === "spl" && parseNum(b.price_usd) && parseNum(b.value_usd)).map((b) => b.address);
-    const authorities = await getMintAuthorities(mints).catch(() => new Map());
-    return { all, mints, authorities };
+    const auth2 = extra ? await getMintAuthorities(splPriced(extra.balances)).catch(() => new Map()) : new Map();
+    const auth1 = await auth1P;
+    return { extra, authorities: new Map([...auth1, ...auth2]) };
   })();
 
   // Level 2 pools, then liquidity removals (last 7 days), pipelined per token.
@@ -104,12 +109,25 @@ export async function buildReport(address: string): Promise<WalletReport> {
     }),
   );
 
-  const [rest, , pnl] = await Promise.all([restP, deepP, pnlP]);
+  // Keep the report under the 5 s target: wait for secondary data until the deadline, then use
+  // whatever has arrived. Unfinished calls keep running and fill the cache for the next load.
+  let late = false;
+  const timeLeft = () => Math.max(MIN_WAIT_MS, started + BUDGET_MS - Date.now());
+  const until = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
+    Promise.race([p, new Promise<T>((r) => setTimeout(() => ((late = true), r(fallback)), timeLeft()))]);
+  const [rest, , pnl] = await Promise.all([
+    until(restP, null),
+    until(deepP, undefined),
+    until(pnlP, null),
+  ]);
+  const partial = late;
+  if (partial) warnings.push("Some checks were still running when this report was built; it refreshes automatically.");
   const rpcAt = new Date().toISOString();
-  const auth = rest.authorities;
-  if (rest.mints.length && auth.size === 0) warnings.push("Solana RPC did not answer; freeze authority was not checked.");
-  if (bal.total_holdings > rest.all.length) warnings.push(`Wallet has ${bal.total_holdings} holdings; the ${rest.all.length} largest by value were analysed.`);
-  const rows = rest.all.filter((b) => b.network === "solana");
+  const auth = rest?.authorities ?? (await until(auth1P, new Map()));
+  const all = rest?.extra ? bal.balances.concat(rest.extra.balances) : bal.balances;
+  if (splPriced(all).length && auth.size === 0) warnings.push("Solana RPC did not answer; freeze authority was not checked.");
+  if (bal.total_holdings > all.length) warnings.push(`Wallet has ${bal.total_holdings} holdings; the ${all.length} largest by value were analysed.`);
+  const rows = all.filter((b) => b.network === "solana");
   const priced = rows.filter((b) => parseNum(b.price_usd) && parseNum(b.value_usd));
 
   const pnlAt = new Date().toISOString();
@@ -216,5 +234,6 @@ export async function buildReport(address: string): Promise<WalletReport> {
     assumptions: { fee: DEFAULT_FEE, participation: DEFAULT_PARTICIPATION, deepTokens: deepSet.size },
     sources,
     warnings,
+    partial,
   };
 }

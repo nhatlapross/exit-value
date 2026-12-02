@@ -48,7 +48,8 @@ export function TokenTable({ tokens, quotes, onPlan }: { tokens: TokenReport[]; 
           <tbody>
             {shown.map((t) => {
               const isOpen = open === t.address;
-              const plannable = t.level !== "base" && t.level !== "none" && t.depthUsd !== null;
+              // An exit plan needs pool depth and 24h volume (only the 20 deep-analysed tokens have volume).
+              const plannable = t.level !== "base" && t.level !== "none" && t.depthUsd !== null && (t.volume24hUsd ?? 0) > 0;
               return (
                 <Fragment key={t.address}>
                   <tr

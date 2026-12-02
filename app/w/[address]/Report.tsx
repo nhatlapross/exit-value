@@ -2,11 +2,11 @@
 
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSolanaAddress, shortAddress } from "@/lib/address";
 import { applyLiveQuote, medianAbs, walletTotals } from "@/lib/engine/exit";
 import type { Flag } from "@/lib/engine/types";
-import { pct, signedUsd, utc } from "@/lib/format";
+import { pct, signedUsd, usd, utc } from "@/lib/format";
 import type { QuoteResponse, TokenReport, WalletReport } from "@/lib/report-types";
 import { ExitPlan } from "../../components/ExitPlan";
 import { Headline } from "../../components/Headline";
@@ -30,6 +30,10 @@ export function Report({ address }: { address: string }) {
   const [state, setState] = useState<State>(valid ? { kind: "loading" } : { kind: "error", message: "That is not a valid Solana wallet address.", status: 400 });
   const [quotes, setQuotes] = useState<Record<string, QuoteResponse>>({});
   const [quoting, setQuoting] = useState(false);
+  const quotesRef = useRef(quotes);
+  useEffect(() => {
+    quotesRef.current = quotes;
+  }, [quotes]);
   const [reloadKey, setReloadKey] = useState(0);
   const [planFor, setPlanFor] = useState<string | null>(null);
   const { publicKey } = useWallet();
@@ -52,15 +56,38 @@ export function Report({ address }: { address: string }) {
     return () => ctrl.abort();
   }, [address, valid, reloadKey]);
 
-  // Live quotes, one at a time (Jupiter rate limit), for the 10 largest positions.
+  // A partial report (time budget ran out) is refreshed once in the background; quotes are kept.
   const report = state.kind === "ready" ? state.report : null;
+  const partial = report?.partial ?? false;
   useEffect(() => {
-    if (!report) return;
+    if (!partial) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/wallet/${address}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: WalletReport | null) => {
+          if (j) setState({ kind: "ready", report: j });
+        })
+        .catch(() => undefined);
+    }, 4000);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [partial, address]);
+
+  // Live quotes, one at a time (Jupiter rate limit), for the 10 largest positions.
+  const candidatesKey = report ? report.quoteCandidates.map((c) => `${c.address}:${c.amountRaw}`).join(",") : "";
+  // Recompute only when the set of tokens to quote changes, or on a manual refresh.
+  const candidates = useMemo(() => report?.quoteCandidates ?? [], [candidatesKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (candidates.length === 0) return;
     let cancelled = false;
     const ctrl = new AbortController();
     (async () => {
       setQuoting(true);
-      for (const c of report.quoteCandidates) {
+      for (const c of candidates) {
+        if (quotesRef.current[c.address]) continue;
         if (cancelled) break;
         try {
           const r = await fetch(`/api/quote?mint=${c.address}&amount=${c.amountRaw}&estimate=${c.estimate}`, { signal: ctrl.signal });
@@ -76,7 +103,7 @@ export function Report({ address }: { address: string }) {
       cancelled = true;
       ctrl.abort();
     };
-  }, [report]);
+  }, [candidates]);
 
   // Merge live quotes into tokens and recompute totals (wallet = sum of tokens).
   const merged = useMemo(() => {
@@ -180,7 +207,7 @@ export function Report({ address }: { address: string }) {
               </div>
               <p className="self-center text-sm text-zinc-400">
                 {merged.pnl.paper > 0 && merged.pnl.exit < 0
-                  ? `Selling now turns a ${signedUsd(merged.pnl.paper)} paper profit into a ${signedUsd(merged.pnl.exit)} loss.`
+                  ? `Selling now turns a ${usd(merged.pnl.paper)} paper profit into a ${usd(-merged.pnl.exit)} loss.`
                   : merged.pnl.paper > 0 && merged.pnl.exit < merged.pnl.paper
                   ? `${pct(1 - merged.pnl.exit / merged.pnl.paper, 0)} of the unrealized profit disappears when the pools absorb the sale.`
                   : `Covers ${merged.pnl.n} of ${merged.tokens.length} priced tokens; others have no trade history in CoinGecko PnL.`}

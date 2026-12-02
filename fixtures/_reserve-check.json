@@ -1,0 +1,103 @@
+{
+  "fetchedAt": "2026-12-02T13:43:38.505Z",
+  "rows": [
+    {
+      "symbol": "SMAN",
+      "pools": 4,
+      "walletReserve": 6446.21,
+      "poolSum": 13317,
+      "ratio": 0.484
+    },
+    {
+      "symbol": "DEAN",
+      "pools": 19,
+      "walletReserve": 13421.489,
+      "poolSum": 27650,
+      "ratio": 0.485
+    },
+    {
+      "symbol": "OWNED",
+      "pools": 4,
+      "walletReserve": 499.51355,
+      "poolSum": 10247,
+      "ratio": 0.049
+    },
+    {
+      "symbol": "RDR",
+      "pools": 2,
+      "walletReserve": 2080.2664,
+      "poolSum": 4114,
+      "ratio": 0.506
+    },
+    {
+      "symbol": "Brero",
+      "pools": 3,
+      "walletReserve": 1260.968,
+      "poolSum": 2742,
+      "ratio": 0.46
+    },
+    {
+      "symbol": "CYAI",
+      "pools": 14,
+      "walletReserve": 13737.537,
+      "poolSum": 29104,
+      "ratio": 0.472
+    },
+    {
+      "symbol": "UNICORN",
+      "pools": 6,
+      "walletReserve": 5692.6265,
+      "poolSum": 11224,
+      "ratio": 0.507
+    },
+    {
+      "symbol": "ADA",
+      "pools": 8,
+      "walletReserve": 5313.494,
+      "poolSum": 13033,
+      "ratio": 0.408
+    },
+    {
+      "symbol": "ADA",
+      "pools": 3,
+      "walletReserve": 2028.4011,
+      "poolSum": 3214,
+      "ratio": 0.631
+    },
+    {
+      "symbol": "Fullball",
+      "pools": 14,
+      "walletReserve": 3550.4202,
+      "poolSum": 10114,
+      "ratio": 0.351
+    },
+    {
+      "symbol": "TBERG",
+      "pools": 1,
+      "walletReserve": 1611.7843,
+      "poolSum": 1664,
+      "ratio": 0.969
+    },
+    {
+      "symbol": "nigga hao",
+      "pools": 1,
+      "walletReserve": 1526.4451,
+      "poolSum": 1521,
+      "ratio": 1.003
+    },
+    {
+      "symbol": "Rara",
+      "pools": 1,
+      "walletReserve": 1046.264,
+      "poolSum": 1071,
+      "ratio": 0.977
+    },
+    {
+      "symbol": "JOB",
+      "pools": 15,
+      "walletReserve": 122923.96,
+      "poolSum": 264343,
+      "ratio": 0.465
+    }
+  ]
+}

@@ -8,13 +8,21 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "data-check": "tsx --env-file=.env scripts/data-check.ts"
+    "data-check": "tsx --env-file=.env scripts/data-check.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "check": "next typegen && tsc --noEmit && eslint && vitest run",
+    "script": "tsx --env-file=.env"
   },
   "dependencies": {
+    "@solana/wallet-adapter-base": "^0.9.28",
+    "@solana/wallet-adapter-react": "^0.15.40",
+    "@solana/wallet-adapter-react-ui": "^0.9.40",
+    "@solana/web3.js": "^1.99.0",
     "decimal.js": "^10.6.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

@@ -39,3 +39,5 @@ async function main() {
   console.table(out.slice(0, 12));
 }
 main();
+
+export {};

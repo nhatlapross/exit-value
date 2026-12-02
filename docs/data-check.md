@@ -43,3 +43,27 @@ Sample wallets (picked from traders on trending Solana pools, ranked by number o
 SMAN in w1: paper value $461.82 (Jupiter `inUsdValue`), `total_reserve_in_usd` $6,618.17. Model: D = 3,309.09, exitValue = 3,309.09 × 461.82 / 3,770.91 × 0.997 = **$404.0**. Jupiter live quote: **$429.32**. Error (estimate − quote) / quote = **−5.9%**, so the model is conservative here.
 
 No deviation from the plan changes scope. F4 moves from "maybe" to "build".
+
+## Finding: wallet-level reserve is about half the pool sum
+
+`scripts/reserve-check.ts` (saved to `fixtures/_reserve-check.json`) compared `total_reserve_in_usd` from the balances endpoint with the sum of `reserve_in_usd` over the token's pools, for 14 tokens whose pool list is complete (fewer than 20 pools):
+
+- Tokens with several pools: ratio 0.35–0.63, median about 0.48 (SMAN 0.484, DEAN 0.485, JOB 0.465).
+- Tokens with a single pool: ratio about 1.0.
+- One outlier: OWNED 0.049.
+
+The docs describe both fields as "reserve in USD", so the cause is unknown (possibly one side of the pool, or a filter on which pools count). **Decision, following the plan's rule "do not tune the formula to match":** the formula stays `D = R / 2` for both levels. Level 2 (pool sum) is used for the 20 largest tokens; level 1 is used for the rest and may understate depth, which makes it conservative. The live-quote comparison shows the resulting error, and the README lists this limitation.
+
+## Finding: the pool list can undercount large tokens
+
+`/tokens/{address}/pools` returns at most 20 pools per page and cannot be sorted by liquidity (sort options are volume or tx count). For tokens with many pools (Bonk), the 20-pool sum is far below the real liquidity. These tokens almost always have a Jupiter route, so the live quote replaces the estimate for the 10 largest positions.
+
+## Demo wallets (updated)
+
+`NEXT_PUBLIC_SAMPLE_WALLETS` now uses wallets with real long-tail exposure, found with `scripts/find-demo-wallets.ts` (top holders of small trending tokens):
+
+| Address | Why |
+| --- | --- |
+| `2EJPiGHWCddwUnoWoRHD3dfycjQwDV9iQceshn2HDpht` | ~$320k paper value, mostly pump tokens; PnL available |
+| `HUXT7mw1snjxMrBVPJ9eJxMKgDb36NjDHRCL6FvfhUfM` | Small wallet with recent liquidity removals on PumpSwap |
+| `GPWitdZ5AUmQdqs89C424GmewkWvC4zWDwKLu7mt22xf` | Many thin long-tail tokens, two unpriced |

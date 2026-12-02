@@ -1,0 +1,15 @@
+{
+  "fetchedAt": "2026-12-02T11:12:54.393Z",
+  "url": "https://api.jup.ag/swap/v2/order?inputMint=5SnBHV2puF28kygLHZF5xVWSdafY3RUvGVdJF5D6To6A&outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&amount=90000000",
+  "status": 400,
+  "ms": 972,
+  "rateLimitHeaders": {
+    "x-ratelimit-current": "3",
+    "x-ratelimit-remaining": "17",
+    "x-ratelimit-reset": "1796209978"
+  },
+  "body": {
+    "requestId": "01a23675-18e3-7640-ac5a-7714418875c1",
+    "error": "Failed to get quotes"
+  }
+}

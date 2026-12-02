@@ -1,0 +1,75 @@
+{
+  "fetchedAt": "2026-12-02T11:12:48.892Z",
+  "url": "https://api.jup.ag/swap/v2/order?inputMint=8m1VC6QoJ2eooXMrjFj7hS6g56ZEB7M7rVbbYa2CNdao&outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&amount=5300000000000",
+  "status": 200,
+  "ms": 239,
+  "rateLimitHeaders": {
+    "x-ratelimit-current": "1",
+    "x-ratelimit-remaining": "19",
+    "x-ratelimit-reset": "1796209978"
+  },
+  "body": {
+    "swapType": "aggregator",
+    "inAmount": "5300000000000",
+    "outAmount": "429322399",
+    "otherAmountThreshold": "429322399",
+    "swapMode": "ExactIn",
+    "slippageBps": 0,
+    "priceImpactPct": "-0.07073554342123661",
+    "routePlan": [
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 429.1547092431488,
+        "swapInfo": {
+          "ammKey": "FY6VNmDeUxkTceVLXwhn7dtZ2Fjkmr8Cu8kpHA25wqrS",
+          "label": "Raydium CP",
+          "inputMint": "8m1VC6QoJ2eooXMrjFj7hS6g56ZEB7M7rVbbYa2CNdao",
+          "outputMint": "So11111111111111111111111111111111111111112",
+          "inAmount": "5300000000000",
+          "outAmount": "5939089801"
+        }
+      },
+      {
+        "percent": 100,
+        "bps": 10000,
+        "usdValue": 429.1547092431488,
+        "swapInfo": {
+          "ammKey": "8FnX3xo2yYw3EUE6w3nQA4GfXGS9wpK6oj3veJpbFzLo",
+          "label": "BisonFi",
+          "inputMint": "So11111111111111111111111111111111111111112",
+          "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "inAmount": "5939089801",
+          "outAmount": "429752151"
+        }
+      }
+    ],
+    "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "feeBps": 10,
+    "platformFee": {
+      "feeBps": 10,
+      "feeMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    },
+    "signatureFeeLamports": 0,
+    "signatureFeePayer": null,
+    "prioritizationFeeLamports": 0,
+    "prioritizationFeePayer": null,
+    "rentFeeLamports": 0,
+    "rentFeePayer": null,
+    "transaction": null,
+    "gasless": false,
+    "jitOptimized": false,
+    "taker": null,
+    "inputMint": "8m1VC6QoJ2eooXMrjFj7hS6g56ZEB7M7rVbbYa2CNdao",
+    "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "router": "metis",
+    "guaranteedPrice": false,
+    "requestId": "01a23675-0652-7203-98cb-9ce10106b2ec",
+    "inUsdValue": 461.821934762415,
+    "outUsdValue": 429.1547092431487,
+    "swapUsdValue": 429.1547092431487,
+    "priceImpact": -7.0735543421236615,
+    "mode": "ultra",
+    "totalTime": 168
+  }
+}

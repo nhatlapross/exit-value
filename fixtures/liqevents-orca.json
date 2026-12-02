@@ -1,0 +1,14 @@
+{
+  "fetchedAt": "2026-12-02T11:12:46.378Z",
+  "url": "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/6Rpe7F531LnDjQ77ruG1zCnhEUDTqqm5MLSgac229tGn/liquidity_events?kind=remove",
+  "status": 400,
+  "ms": 331,
+  "rateLimitHeaders": {},
+  "body": {
+    "status": {
+      "timestamp": "2026-12-02T11:12:46.268+00:00",
+      "error_code": 400,
+      "error_message": "Liquidity events are not tracked for this network or DEX."
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "fetchedAt": "2026-12-02T11:12:47.636Z",
+  "url": "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/6F8mobVPN7kGva95Dkct5w8C5bKyryh7QCFxJSjqxwuJ/liquidity_events?kind=remove",
+  "status": 200,
+  "ms": 333,
+  "rateLimitHeaders": {},
+  "body": {
+    "data": [],
+    "meta": {
+      "next_cursor": null
+    }
+  }
+}

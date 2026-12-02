@@ -1,0 +1,30 @@
+{
+  "fetchedAt": "2026-12-02T11:28:00.510Z",
+  "url": "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/G9YxfMcZQiW7EmsU1Asxuomcm5iQrBDKpbozuTM2iwne/liquidity_events?kind=remove&per_page=5",
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "solana_457611113_ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv_20_1792148006",
+        "type": "liquidity_event",
+        "attributes": {
+          "block_number": 457611113,
+          "tx_hash": "ya1EoX4PYj6vh3h5iVnqpXrs1K4tB2u1xsYadxU27kbKzGgfNihLgek1qSU68ws3o4VYsngpGFw4HNGqfbKaoVv",
+          "tx_from_address": "8wUyLahcTw85GWGxsXWNgPF7DEbMPH45zpkjJnxPYrNP",
+          "block_timestamp": "2026-10-16T10:53:26Z",
+          "kind": "remove",
+          "base_token_address": "3GP5xgK7cdSeWkgmcAh4vomARuDYoWi89saU3AKZnhKm",
+          "base_token_amount": "131587980.65415",
+          "quote_token_address": "So11111111111111111111111111111111111111112",
+          "quote_token_amount": "187.258906414",
+          "base_token_price_in_usd": "0.0001417359297747694089951204806610236552859441405476667510929802",
+          "quote_token_price_in_usd": "106.496866752316827890287677329927181875756449229",
+          "volume_in_usd": "38593.23158975664494921186802963349350800936985443417448355026192546899783"
+        }
+      }
+    ],
+    "meta": {
+      "next_cursor": null
+    }
+  }
+}

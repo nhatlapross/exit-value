@@ -1,0 +1,218 @@
+[
+  {
+    "name": "balances-w1",
+    "status": 200,
+    "ms": 1178,
+    "rl": {}
+  },
+  {
+    "name": "pnl-w1",
+    "status": 200,
+    "ms": 1231,
+    "rl": {}
+  },
+  {
+    "name": "trades-w1",
+    "status": 200,
+    "ms": 784,
+    "rl": {}
+  },
+  {
+    "name": "balances-w2",
+    "status": 200,
+    "ms": 459,
+    "rl": {}
+  },
+  {
+    "name": "pnl-w2",
+    "status": 200,
+    "ms": 927,
+    "rl": {}
+  },
+  {
+    "name": "trades-w2",
+    "status": 200,
+    "ms": 804,
+    "rl": {}
+  },
+  {
+    "name": "balances-w3",
+    "status": 200,
+    "ms": 1049,
+    "rl": {}
+  },
+  {
+    "name": "pnl-w3",
+    "status": 200,
+    "ms": 519,
+    "rl": {}
+  },
+  {
+    "name": "trades-w3",
+    "status": 200,
+    "ms": 743,
+    "rl": {}
+  },
+  {
+    "name": "pools-t1-SMAN",
+    "status": 200,
+    "ms": 398,
+    "rl": {}
+  },
+  {
+    "name": "pools-t2-DEAN",
+    "status": 200,
+    "ms": 485,
+    "rl": {}
+  },
+  {
+    "name": "pools-t3-OWNED",
+    "status": 200,
+    "ms": 366,
+    "rl": {}
+  },
+  {
+    "name": "pools-t4-ADA",
+    "status": 200,
+    "ms": 491,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-raydium",
+    "status": 400,
+    "ms": 345,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-meteora-damm-v2",
+    "status": 200,
+    "ms": 331,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-meteora",
+    "status": 400,
+    "ms": 297,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-raydium-clmm",
+    "status": 400,
+    "ms": 336,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-orca",
+    "status": 400,
+    "ms": 331,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-fluxbeam",
+    "status": 400,
+    "ms": 321,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-pumpswap",
+    "status": 200,
+    "ms": 333,
+    "rl": {}
+  },
+  {
+    "name": "liqevents-pump-fun",
+    "status": 400,
+    "ms": 414,
+    "rl": {}
+  },
+  {
+    "name": "jup-order-no-taker",
+    "status": 200,
+    "ms": 239,
+    "rl": {
+      "x-ratelimit-current": "1",
+      "x-ratelimit-remaining": "19",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "jup-order-taker",
+    "status": 200,
+    "ms": 326,
+    "rl": {
+      "x-ratelimit-current": "2",
+      "x-ratelimit-remaining": "18",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "jup-order-no-route",
+    "status": 400,
+    "ms": 972,
+    "rl": {
+      "x-ratelimit-current": "3",
+      "x-ratelimit-remaining": "17",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "rpc-getAccountInfo",
+    "status": 200,
+    "ms": 706,
+    "rl": {
+      "x-ratelimit-conn-limit": "40",
+      "x-ratelimit-conn-remaining": "39",
+      "x-ratelimit-connrate-limit": "40",
+      "x-ratelimit-connrate-remaining": "39",
+      "x-ratelimit-endpoint-limit": "unlimited",
+      "x-ratelimit-endpoint-remaining": "-8044",
+      "x-ratelimit-method-limit": "50",
+      "x-ratelimit-method-remaining": "49",
+      "x-ratelimit-pubsub-limit": "5",
+      "x-ratelimit-pubsub-remaining": "5",
+      "x-ratelimit-rps-limit": "250",
+      "x-ratelimit-rps-remaining": "249",
+      "x-ratelimit-tier": "free"
+    }
+  },
+  {
+    "name": "jup-ratelimit-0",
+    "status": 200,
+    "ms": 221,
+    "rl": {
+      "x-ratelimit-current": "4",
+      "x-ratelimit-remaining": "16",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "jup-ratelimit-1",
+    "status": 200,
+    "ms": 204,
+    "rl": {
+      "x-ratelimit-current": "5",
+      "x-ratelimit-remaining": "15",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "jup-ratelimit-2",
+    "status": 200,
+    "ms": 207,
+    "rl": {
+      "x-ratelimit-current": "6",
+      "x-ratelimit-remaining": "14",
+      "x-ratelimit-reset": "1796209978"
+    }
+  },
+  {
+    "name": "jup-ratelimit-3",
+    "status": 200,
+    "ms": 202,
+    "rl": {
+      "x-ratelimit-current": "7",
+      "x-ratelimit-remaining": "13",
+      "x-ratelimit-reset": "1796209978"
+    }
+  }
+]

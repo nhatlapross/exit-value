@@ -38,6 +38,8 @@ export interface ExitPlan {
   assumptions: string[];
 }
 
+const money = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 0 : 2 });
+
 export function clampParticipation(r: number): number {
   if (!Number.isFinite(r)) return DEFAULT_PARTICIPATION;
   return Math.min(MAX_PARTICIPATION, Math.max(MIN_PARTICIPATION, r));
@@ -66,7 +68,7 @@ export function buildPlan(input: PlanInput): ExitPlan {
     priceImpact: V.gt(0) && D.gt(0) ? V.div(D.add(V)).toNumber() : 0,
   };
   const assumptions = [
-    `Constant-product pool with one-sided depth $${D.toFixed(0)} (half of total pool reserves).`,
+    `Constant-product pool with one-sided depth ${money(D.toNumber())} (half of total pool reserves).`,
     `Swap fee assumed at ${(fee * 100).toFixed(1)}% because pool data has no fee field.`,
     "Splitting a sale does not create liquidity: if nobody buys between tranches, the total equals selling at once (lower bound).",
     "The upper bound assumes the pool fully refills between tranches.",
@@ -81,7 +83,7 @@ export function buildPlan(input: PlanInput): ExitPlan {
   const days = V.div(tranche);
   const tranches = Math.max(1, Math.ceil(days.toNumber()));
   const { upperBound, lowerBound } = gradualBounds(V, D, tranche, fee);
-  assumptions.push(`One tranche per day of ${(r * 100).toFixed(0)}% of 24h volume ($${tranche.toFixed(2)}).`);
+  assumptions.push(`One tranche per day of ${(r * 100).toFixed(0)}% of 24h volume (${money(tranche.toNumber())}).`);
   return {
     sellNow,
     gradual: {

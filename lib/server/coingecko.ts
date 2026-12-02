@@ -31,13 +31,23 @@ function key(): string {
 async function get<T>(path: string, endpoint: string): Promise<{ status: number; body: T }> {
   let attempt = 0;
   for (;;) {
-    const res = await limit(() =>
-      fetch(BASE + path, {
-        headers: { "x-cg-pro-api-key": key(), accept: "application/json" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
-      }),
-    );
+    let res: Response;
+    try {
+      res = await limit(() =>
+        fetch(BASE + path, {
+          headers: { "x-cg-pro-api-key": key(), accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10_000),
+        }),
+      );
+    } catch (e) {
+      if (e instanceof UpstreamError) throw e;
+      if (attempt < 2) {
+        attempt++;
+        continue;
+      }
+      throw new UpstreamError(`CoinGecko request failed: ${(e as Error).message}`, 504, endpoint);
+    }
     if ((res.status === 429 || res.status >= 500) && attempt < 3) {
       const ra = Number(res.headers.get("retry-after"));
       await sleep(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 400 * 2 ** attempt);

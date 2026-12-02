@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import Link from "next/link";
+import { Suspense } from "react";
+import { isSolanaAddress, shortAddress } from "@/lib/address";
+import { usd } from "@/lib/format";
+import { buildReport } from "@/lib/server/report";
+import { Attribution } from "../../components/ui";
+import { WalletProviders } from "../../components/WalletProviders";
+import { Report } from "./Report";
+
+export async function generateMetadata({ params }: PageProps<"/w/[address]">): Promise<Metadata> {
+  const { address } = await params;
+  if (!isSolanaAddress(address)) return { title: "Invalid wallet" };
+  // The report reads the clock and live APIs, so it must run at request time.
+  await connection();
+  const title = `Exit value of ${shortAddress(address)}`;
+  try {
+    const r = await buildReport(address);
+    const description = `Paper value ${usd(r.totals.paperValue)}. Exit value ${usd(r.totals.exitValue)} (${(r.totals.haircut * 100).toFixed(1)}% haircut). Data by CoinGecko API.`;
+    return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
+  } catch {
+    return { title };
+  }
+}
+
+export default function WalletPage({ params }: PageProps<"/w/[address]">) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="border-b border-zinc-800/80">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link href="/" className="text-sm font-semibold tracking-wide text-emerald-400 hover:text-emerald-300">
+            Exit Value
+          </Link>
+          <Attribution />
+        </div>
+      </header>
+      <WalletProviders>
+        <Suspense fallback={<ReportSkeleton />}>
+          {params.then(({ address }) => (
+            <Report key={address} address={address} />
+          ))}
+        </Suspense>
+      </WalletProviders>
+    </div>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-6xl animate-pulse px-4 py-10 sm:px-6">
+      <div className="h-6 w-64 rounded bg-zinc-800" />
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="h-36 rounded-2xl bg-zinc-900" />
+        <div className="h-36 rounded-2xl bg-zinc-900" />
+      </div>
+    </div>
+  );
+}

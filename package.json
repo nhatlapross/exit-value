@@ -11,7 +11,10 @@
     "data-check": "tsx --env-file=.env scripts/data-check.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "next typegen && tsc --noEmit && eslint && vitest run",
-    "script": "tsx --env-file=.env"
+    "script": "tsx --env-file=.env",
+    "check-secrets": "tsx --env-file=.env scripts/check-secrets.ts",
+    "browsers": "playwright install chromium",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.28",
@@ -31,6 +34,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright": "^1.65.2",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",

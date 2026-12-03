@@ -14,7 +14,8 @@
     "script": "tsx --env-file=.env",
     "check-secrets": "tsx --env-file=.env scripts/check-secrets.ts",
     "browsers": "playwright install chromium",
-    "screenshots": "tsx scripts/screenshots.ts"
+    "screenshots": "tsx scripts/screenshots.ts",
+    "wallet-e2e": "tsx scripts/wallet-e2e.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.28",

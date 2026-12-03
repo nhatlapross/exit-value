@@ -128,6 +128,7 @@ function TokenDetails({ t, quote }: { t: TokenReport; quote?: QuoteResponse }) {
         {quote?.status === "no_route" && <Row k="Jupiter" v="No route to USDC" />}
         {t.pnl && <Row k="PnL paper → exit" v={`${usd(t.pnl.paperPnl)} → ${usd(t.pnl.exitPnl)}`} />}
         <Row k="Mint" v={<a className="font-mono text-zinc-300 hover:underline" href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer">{shortAddress(t.address)}</a>} />
+        {t.level !== "base" && t.level !== "none" && <Row k="Blink" v={<BlinkLink mint={t.address} />} />}
         <Row
           k="Freeze authority"
           v={t.freezeAuthority ? <span className="font-mono text-amber-300">{shortAddress(t.freezeAuthority)}</span> : t.sources.some((s) => s.endpoint.startsWith("Solana RPC")) ? "None" : "Not checked"}
@@ -203,6 +204,31 @@ function FlagEvidence({ f }: { f: Flag }) {
         </ul>
       )}
     </li>
+  );
+}
+
+/** Copies a dial.to Blink URL for the token's sell action (works in X with Blink-enabled wallets). */
+function BlinkLink({ mint }: { mint: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async (e) => {
+        e.stopPropagation();
+        const action = `solana-action:${window.location.origin}/api/actions/sell?mint=${mint}`;
+        const url = `https://dial.to/?action=${encodeURIComponent(action)}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          window.prompt("Copy this Blink link", url);
+        }
+      }}
+      className="text-emerald-300 hover:underline"
+    >
+      {copied ? "Blink link copied" : "Copy sell Blink"}
+    </button>
   );
 }
 

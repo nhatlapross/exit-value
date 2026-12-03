@@ -47,6 +47,14 @@ npm run check-secrets  # after a build: no key in the client bundle, tracked fil
 npm run data-check     # re-run the real-API data check (saves to fixtures/)
 ```
 
+End-to-end tests against a running server (`npm start` first; `npm run browsers` once for Playwright). None of them signs a real transaction or moves funds:
+
+```bash
+npm run wallet-e2e     # mock Wallet Standard wallet: connect, plan, review min USDC, sign (invalid sig), see the rejection; non-owner and empty-wallet states
+npm run blink-e2e      # Blink spec checks; the sell transaction for a real holder is run through mainnet simulateTransaction
+npm run screenshots    # README screenshots + mobile overflow check
+```
+
 Deploy: import the repo in Vercel, set the variables above as server environment variables, deploy. No database is needed.
 
 ## How CoinGecko API is used
@@ -67,6 +75,7 @@ Every analytics number comes from the CoinGecko Pro API (`https://pro-api.coinge
 - **On-chain data.** Holdings and pools are Solana on-chain data served by CoinGecko. Mint accounts are read directly over Solana RPC (`getMultipleAccounts`, `jsonParsed`) to flag tokens with a `freezeAuthority` (`lib/server/solana.ts`).
 - **Live executable quotes.** Jupiter Swap API V2 `GET /swap/v2/order` quotes selling each of the 10 largest positions in full into USDC (no wallet needed; `lib/server/jupiter.ts`, `app/api/quote/route.ts`).
 - **Wallet connection.** `@solana/wallet-adapter-react` with Wallet Standard (Phantom, Solflare and others). When the connected wallet is the wallet being viewed, the exit plan can sell its first tranche.
+- **Blink (Solana Action).** Every token row has "Copy sell Blink": a shareable `dial.to` link to `GET/POST /api/actions/sell?mint=…` (`app/api/actions/sell/route.ts`, `lib/server/blink.ts`, discovery file `/actions.json`). The card shows the token's pool depth and what selling $1k or $10k at once would cost; any holder can sell 10%, 25%, 50% or a custom share of their own balance. The server reads the balance over RPC (`getTokenAccountsByOwner`), asks Jupiter for a Metis-only order so the wallet can send it itself, and checks the transaction needs only the holder's signature. The message shows the minimum USDC before signing.
 - **Signing and sending.** `POST /api/order` asks Jupiter `/order` for a transaction with the user as `taker`; the browser shows the token, amount, minimum USDC received, slippage and price impact; the wallet signs; `POST /api/order {action:"execute"}` forwards it to Jupiter `/execute`; the result links to Solscan. The server never sees keys or holds funds.
 
 ## How the numbers are calculated

@@ -60,10 +60,15 @@ export function quoteToUsdc(mint: string, amountRaw: string): Promise<QuoteResul
   return cached(`q:${mint}:${amountRaw}`, TTL_QUOTE, () => order({ inputMint: mint, outputMint: USDC_MINT, amount: amountRaw }));
 }
 
-/** Order with a transaction for the connected wallet to sign. Never cached. */
-export function createSellOrder(mint: string, amountRaw: string, taker: string, slippageBps?: number): Promise<QuoteResult> {
+/**
+ * Order with a transaction for the connected wallet to sign. Never cached.
+ * `selfSend` restricts routing to Metis so the transaction needs only the taker's signature
+ * and can be sent by the wallet itself (Blinks), instead of through Jupiter /execute.
+ */
+export function createSellOrder(mint: string, amountRaw: string, taker: string, slippageBps?: number, selfSend = false): Promise<QuoteResult> {
   const p: Record<string, string> = { inputMint: mint, outputMint: USDC_MINT, amount: amountRaw, taker };
   if (slippageBps !== undefined) p.slippageBps = String(slippageBps);
+  if (selfSend) p.excludeRouters = "jupiterz,dflow,okx";
   return order(p);
 }
 

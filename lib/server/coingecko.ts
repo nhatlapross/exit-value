@@ -203,6 +203,27 @@ export function getRemoveEvents(pool: string, sinceMs: number): Promise<CgLiquid
   });
 }
 
+export interface CgTokenInfo {
+  address: string;
+  name: string;
+  symbol: string;
+  decimals: number;
+  price_usd: string | null;
+  total_reserve_in_usd: string | null;
+  volume_usd?: { h24?: string | null };
+}
+
+/** GET /onchain/networks/solana/tokens/{address}. Null when CoinGecko does not know the token. */
+export function getTokenInfo(mint: string): Promise<CgTokenInfo | null> {
+  return cached(`token:${mint}`, TTL_POOLS, async () => {
+    const endpoint = "/onchain/networks/solana/tokens/{address}";
+    const r = await get<{ data?: { attributes: CgTokenInfo } }>(`/onchain/networks/solana/tokens/${mint}`, endpoint);
+    if (r.status === 404) return null;
+    if (r.status !== 200 || !r.body?.data) throw new UpstreamError(`CoinGecko token returned ${r.status}`, r.status, endpoint);
+    return r.body.data.attributes;
+  });
+}
+
 /** GET /onchain/wallets/{address}/pnl?networks=solana sorted by unrealized PnL (held tokens first). */
 export function getWalletPnl(address: string): Promise<CgPnl | null> {
   return cached(`pnl:${address}`, TTL_PNL, async () => {

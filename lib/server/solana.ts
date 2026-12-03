@@ -8,6 +8,36 @@ type RpcResult = { result?: { value: ({ data?: { parsed?: { info?: { freezeAutho
 /** Mint account info never changes quickly; cache each mint for 10 minutes. */
 const known = new Map<string, { value: Authorities; expires: number }>();
 
+/** Total raw balance of `mint` held by `owner` across its token accounts (SPL and Token-2022). */
+export async function getTokenBalanceRaw(owner: string, mint: string): Promise<{ amountRaw: bigint; decimals: number } | null> {
+  const url = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+  const r = await limit(() =>
+    fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTokenAccountsByOwner", params: [owner, { mint }, { encoding: "jsonParsed" }] }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    }),
+  );
+  if (!r.ok) throw new Error(`RPC ${r.status}`);
+  const j = (await r.json()) as {
+    error?: { message: string };
+    result?: { value: { account: { data: { parsed: { info: { tokenAmount: { amount: string; decimals: number } } } } } }[] };
+  };
+  if (j.error) throw new Error(j.error.message);
+  const accounts = j.result?.value ?? [];
+  if (accounts.length === 0) return null;
+  let total = BigInt(0);
+  let decimals = 0;
+  for (const a of accounts) {
+    const t = a.account.data.parsed.info.tokenAmount;
+    total += BigInt(t.amount);
+    decimals = t.decimals;
+  }
+  return { amountRaw: total, decimals };
+}
+
 /** Reads `freezeAuthority` / `mintAuthority` via getMultipleAccounts (jsonParsed), chunks of 100 in parallel. */
 export async function getMintAuthorities(mints: string[]): Promise<Map<string, Authorities>> {
   const out = new Map<string, Authorities>();

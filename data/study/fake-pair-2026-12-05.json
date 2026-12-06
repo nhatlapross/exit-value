@@ -1,0 +1,351 @@
+{
+ "note": "Two tokens named like USDT, held by one wallet and paired with each other in a pool that reports hundreds of millions of dollars. Recorded as CoinGecko returned them; used by lib/engine/engine.test.ts.",
+ "wallet": "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC",
+ "balancesFetchedAt": "2026-12-05T14:36:58.180Z",
+ "endpoints": [
+  "GET /onchain/wallets/{address}/balances?networks=solana&per_page=100",
+  "GET /onchain/networks/solana/tokens/{address}/pools?include=dex&page=1",
+  "GET /onchain/networks/solana/pools/multi/{addresses}?include_composition=true",
+  "GET /simple/token_price/solana?contract_addresses=…&vs_currencies=usd&precision=full"
+ ],
+ "tokens": {
+  "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD": {
+   "balance": {
+    "symbol": "ՍЅᎠТ",
+    "name": "ՍЅᎠТ",
+    "balance_raw": "2106228047983248",
+    "decimals": 6,
+    "price_usd": "0.9993165484",
+    "value_usd": "2104788543.05389",
+    "total_reserve_in_usd": "239986500.0"
+   },
+   "poolsFetchedAt": "2026-12-05T14:37:05.294Z",
+   "pools": [
+    {
+     "address": "EDJdCNijPJwEL28mHWQteNDoRC1RfZG1iqB5XezW9bp7",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / ՍЅᎠТ",
+     "reserveUsd": "437726355.6249",
+     "volume24hUsd": "192558862.684259",
+     "transactions24h": 4,
+     "createdAt": "2026-11-30T16:46:49Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+     "sides": {
+      "baseBalance": "79097182.234525",
+      "baseUsd": "62462454.8538670985463613442627048844047275881580851750687",
+      "quoteBalance": "360696131.409203",
+      "quoteUsd": "375263900.7710340069322692500401052828221071626966642257389",
+      "basePriceUsd": "0.75851786006155313740981627080350289814460958297134760569903247",
+      "quotePriceUsd": "0.99931654839196214986469560404702592260424128404517616611406275",
+      "feePct": null,
+      "lockedPct": null
+     }
+    },
+    {
+     "address": "F2NxXqpEDWYobqmxLU4LPDs8HjnaVedjSnM7vYDPkhwW",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "146525549.9184",
+     "volume24hUsd": "2.0868638096",
+     "transactions24h": 25,
+     "createdAt": "2026-12-03T21:56:38Z",
+     "baseToken": "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "141089837.454816",
+      "baseUsd": "146525549.7219699531064108641149618104128416223768421634592",
+      "quoteBalance": "0.196291",
+      "quoteUsd": "0.1964303605014196154849862598302485748912",
+      "basePriceUsd": "0.00000000121398714549425718200201767540790631974220138970913766976212792",
+      "quotePriceUsd": "1.0022942933479420829579130810179298310084654425039755676871437",
+      "feePct": null,
+      "lockedPct": "100.0"
+     }
+    },
+    {
+     "address": "B91yTehTCqRGEWJRhoke2otFxKccPb6hc8KrCoMbo2kF",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "206218793.398",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-10-24T06:48:26Z",
+     "baseToken": "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "200173166.300554",
+      "baseUsd": "206218793.3979712705867027714353106761128960630494348535",
+      "quoteBalance": "0.000028",
+      "quoteUsd": "0.000028723468624564730864146862799573872",
+      "basePriceUsd": "1.00046994350093457611889435372646812486636703151101976209623776",
+      "quotePriceUsd": "1.0022700693488969738524676926269579676514624779146578116928346",
+      "feePct": null,
+      "lockedPct": "50.1183867959805"
+     }
+    },
+    {
+     "address": "4w4TUKxy4Z1CgboHAV1GMfb13KEC6QWJGXTUZpq6Rqxa",
+     "dex": "meteora-dbc",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "0.0",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-10-24T06:33:36Z",
+     "baseToken": "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "0.0",
+      "baseUsd": "0.0",
+      "quoteBalance": "0.0",
+      "quoteUsd": "0.0",
+      "basePriceUsd": "0.000000000001998778488",
+      "quotePriceUsd": "0.9997343708",
+      "feePct": null,
+      "lockedPct": null
+     }
+    }
+   ],
+   "otherTokens": [
+    "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+   ],
+   "marketPrices": {
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+     "usd": 0.9994127582151439
+    }
+   },
+   "quotePrices": {
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "0.9994127582151439"
+   },
+   "listedOthers": {}
+  },
+  "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv": {
+   "balance": {
+    "symbol": "ՍЅᎠТ",
+    "name": "ՍЅᎠТ",
+    "balance_raw": "732614861881058",
+    "decimals": 6,
+    "price_usd": "0.7585178601",
+    "value_usd": "555701457.311477",
+    "total_reserve_in_usd": "60003212.0"
+   },
+   "poolsFetchedAt": "2026-12-05T14:37:06.361Z",
+   "pools": [
+    {
+     "address": "EDJdCNijPJwEL28mHWQteNDoRC1RfZG1iqB5XezW9bp7",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / ՍЅᎠТ",
+     "reserveUsd": "437726355.6249",
+     "volume24hUsd": "192558862.684259",
+     "transactions24h": 4,
+     "createdAt": "2026-11-30T16:46:49Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+     "sides": {
+      "baseBalance": "79097182.234525",
+      "baseUsd": "62462454.8538670985463613442627048844047275881580851750687",
+      "quoteBalance": "360696131.409203",
+      "quoteUsd": "375263900.7710340069322692500401052828221071626966642257389",
+      "basePriceUsd": "0.75851786006155313740981627080350289814460958297134760569903247",
+      "quotePriceUsd": "0.99931654839196214986469560404702592260424128404517616611406275",
+      "feePct": null,
+      "lockedPct": null
+     }
+    },
+    {
+     "address": "83MTNoaJQ23wufWGb5FpydvR9SbWhYD1dzCG1TUqdTET",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "110214642.9778",
+     "volume24hUsd": "0.364218505",
+     "transactions24h": 8,
+     "createdAt": "2026-11-30T05:25:51Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "139566523.676307",
+      "baseUsd": "110214642.770747648456917190713081111336287099787698429937",
+      "quoteBalance": "0.198423",
+      "quoteUsd": "0.2070520306580679512548435712128949819778",
+      "basePriceUsd": "0.00000000167501278678745172769854225952603587711157807367211156393342369",
+      "quotePriceUsd": "1.0022942933479420829579130810179298310084654425039755676871437",
+      "feePct": null,
+      "lockedPct": "100.0"
+     }
+    },
+    {
+     "address": "Gv45fuJQdDFE7Chw1vp8ChoUj34AoxDnp7CGCLfWyce5",
+     "dex": "meteora",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "81396.8641",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-12-02T23:46:07Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "100002.904209",
+      "baseUsd": "81396.490591622686513937446428103102049203516367149612",
+      "quoteBalance": "0.457773",
+      "quoteUsd": "0.3735083801001528891760229245492041615805009347492",
+      "basePriceUsd": "0.98833071058545975946082450152379868039244677782711777048834286",
+      "quotePriceUsd": "1.001013997014504480977134355561952112747062193156247847115074",
+      "feePct": null,
+      "lockedPct": null
+     }
+    },
+    {
+     "address": "B3jBgX9HwxkWAW5TdevgVdGsn2Md2fD19em4BhBEHYzC",
+     "dex": "meteora-damm-v2",
+     "name": "UՏDΤ / ՍЅᎠТ",
+     "reserveUsd": "9065.104",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-12-03T00:55:40Z",
+     "baseToken": "AL4TFAJQ1hYwT6GkvEesEVujsva2xgMd4yLLWQNibqoV",
+     "quoteToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "sides": {
+      "baseBalance": "5062.60977",
+      "baseUsd": "3947.469752354852737434817972860438030070217036947232",
+      "quoteBalance": "6894.920311",
+      "quoteUsd": "5117.634247645560874765285128319772985464639677324704",
+      "basePriceUsd": "1.00264163830616383778516649303580818381766189898947473395474498",
+      "quotePriceUsd": "0.95442404318766059504384403398969307842271235448016743916073841",
+      "feePct": null,
+      "lockedPct": null
+     }
+    },
+    {
+     "address": "6jfzqNdq79jDgfLS9TGAYAtPurpxDpn2ErGC4UJ16BDp",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / USDT",
+     "reserveUsd": "127.4047",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-11-30T02:58:56Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+     "sides": {
+      "baseBalance": "128.841257",
+      "baseUsd": "127.4046910895648329168702217715210358245767951047108",
+      "quoteBalance": "0.000009",
+      "quoteUsd": "0.0000089104354460937244700288275816427338921232605",
+      "basePriceUsd": "0.9977459124",
+      "quotePriceUsd": "1.0007366496",
+      "feePct": null,
+      "lockedPct": "0.0"
+     }
+    },
+    {
+     "address": "A8XJN91vJCSMcEqoNXT5UmiupLV1BSTCQwZi5JAmm6ZF",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "36.7686",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-11-29T23:18:25Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "35.376447",
+      "baseUsd": "0.000002266050260470538582492623654316526",
+      "quoteBalance": "0.99256",
+      "quoteUsd": "36.7685977339498147469691840530748",
+      "basePriceUsd": "0.9990017159",
+      "quotePriceUsd": "1.0009419437",
+      "feePct": null,
+      "lockedPct": "0.0"
+     }
+    },
+    {
+     "address": "5xHphsZXu8eLUtbZgphES21pA1ixViYje7SHMGSN7SXb",
+     "dex": "meteora-damm-v2",
+     "name": "ՍЅᎠТ / SOL",
+     "reserveUsd": "3.7043",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-12-03T14:59:06Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "So11111111111111111111111111111111111111112",
+     "sides": {
+      "baseBalance": "511476320.378984",
+      "baseUsd": "1.3378060924912225696740342439265659434124",
+      "quoteBalance": "0.041945674",
+      "quoteUsd": "2.3664939075087768760009",
+      "basePriceUsd": "0.0000000083536774058132590076752274878164971842880431408560816505029123",
+      "quotePriceUsd": "66.101349603783435459912170481405837347947404261",
+      "feePct": null,
+      "lockedPct": "0.0"
+     }
+    },
+    {
+     "address": "BeM5XGab7y13XNoZS3b7qwn6ruu4vNWBbevtnxd7CNfp",
+     "dex": "meteora",
+     "name": "ՍЅᎠТ / USDT",
+     "reserveUsd": "2.6025",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-12-02T23:48:14Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+     "sides": {
+      "baseBalance": "500003.100982",
+      "baseUsd": "0.0035955633892770495288730299590225765325",
+      "quoteBalance": "3.216577",
+      "quoteUsd": "2.59890443661072050814175547958",
+      "basePriceUsd": "0.94910751770299283524331209217285098927544466657504568784752469",
+      "quotePriceUsd": "1.0000060281160868604231082213215556296238953437521717025984572",
+      "feePct": null,
+      "lockedPct": null
+     }
+    },
+    {
+     "address": "FXDQDgQ5yrKckaC74TK1cYAPT132YPt5JStECuoSzKPw",
+     "dex": "meteora-dbc",
+     "name": "ՍЅᎠТ / USDC",
+     "reserveUsd": "0.0",
+     "volume24hUsd": "0.0",
+     "transactions24h": 0,
+     "createdAt": "2026-11-29T22:40:20Z",
+     "baseToken": "8dusxw3ypZFFQ8Cv5eSY7QqrcyN3JtyEeeQKS5y3DzFv",
+     "quoteToken": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "sides": {
+      "baseBalance": "0.0",
+      "baseUsd": "0.0",
+      "quoteBalance": "0.0",
+      "quoteUsd": "0.0",
+      "basePriceUsd": "0.000000000002000168683",
+      "quotePriceUsd": "1.0002796915",
+      "feePct": null,
+      "lockedPct": null
+     }
+    }
+   ],
+   "otherTokens": [
+    "6FUsoDDeG9gUY5taoYoMdhU8hDR2BdDS6oy5GogAuJjD",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "AL4TFAJQ1hYwT6GkvEesEVujsva2xgMd4yLLWQNibqoV",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    "So11111111111111111111111111111111111111112"
+   ],
+   "marketPrices": {
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": {
+     "usd": 0.9990636210166219
+    },
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": {
+     "usd": 0.9994127582151439
+    },
+    "So11111111111111111111111111111111111111112": {
+     "usd": 55.9379871122368
+    }
+   },
+   "quotePrices": {
+    "So11111111111111111111111111111111111111112": "55.9379871122368",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "0.9994127582151439",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "0.9990636210166219"
+   },
+   "listedOthers": {}
+  }
+ }
+}

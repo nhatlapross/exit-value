@@ -52,5 +52,11 @@ next-env.d.ts
 .claude/settings.local.json
 graphify-out/
 
-# working copies of the accuracy samples (duplicates of data/accuracy*.json)
-data/study/
+# working copies of the accuracy samples (duplicates of data/accuracy*.json)...
+data/study/*
+# ...except the study answers the /accuracy page, the tests and the study scripts read
+!data/study/fake-pair-2026-12-05.json
+!data/study/listed-others-2026-12-05.json
+!data/study/quiet-holders-2026-12-05.json
+!data/study/other-pools-2026-12-05.json
+!data/study/validation9-2026-12-06.json

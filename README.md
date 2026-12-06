@@ -6,7 +6,7 @@
 
 **Paste a Solana wallet and see what it can really be sold for: paper value next to exit value, token by token, checked against live Jupiter quotes.**
 
-- Live app: `TODO: Vercel URL`
+- Live app: https://exit-value-roan.vercel.app ([sample report](https://exit-value-roan.vercel.app/w/HhmZp65YmWSddyumkFcHDzaykYKCDeLMTSwJqnw9sbtH), [accuracy study](https://exit-value-roan.vercel.app/accuracy))
 - Demo video (3 min): `TODO: video URL`
 - Track: **Trading & Financial Markets** (Long Tail hackathon, CoinGecko × Solana)
 

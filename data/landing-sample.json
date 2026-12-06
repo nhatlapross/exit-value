@@ -1,0 +1,66 @@
+{
+  "note": "A real report of this wallet from the app's /api/wallet endpoint (CoinGecko data, model estimates before live quotes), recorded at fetchedAt. Regenerate with scripts/landing-snapshot.ts.",
+  "address": "HhmZp65YmWSddyumkFcHDzaykYKCDeLMTSwJqnw9sbtH",
+  "fetchedAt": "2026-12-06T08:42:34.708Z",
+  "totals": {
+    "paperValue": 38801.433668969934,
+    "exitValue": 33281.45060375917,
+    "haircut": 0.1422623481468206
+  },
+  "tokenCount": 46,
+  "lines": [
+    {
+      "symbol": "QI",
+      "paperValue": 23321.8202887552,
+      "exitValue": 18095.11029461775,
+      "level": "pool"
+    },
+    {
+      "symbol": "FLOAT",
+      "paperValue": 4159.33072152295,
+      "exitValue": 4183.953983296129,
+      "level": "pool"
+    },
+    {
+      "symbol": "CASH",
+      "paperValue": 3622.69070265902,
+      "exitValue": 3627.6939345408728,
+      "level": "pool"
+    },
+    {
+      "symbol": "JEANPHIL",
+      "paperValue": 3448.51045195803,
+      "exitValue": 3296.140103749635,
+      "level": "pool"
+    },
+    {
+      "symbol": "CEO",
+      "paperValue": 957.939542093276,
+      "exitValue": 908.6888612513891,
+      "level": "pool"
+    },
+    {
+      "symbol": "STEADY",
+      "paperValue": 665.993490189131,
+      "exitValue": 605.6276116947653,
+      "level": "pool"
+    },
+    {
+      "symbol": ":3",
+      "paperValue": 627.931529164092,
+      "exitValue": 570.4320770995135,
+      "level": "pool"
+    },
+    {
+      "symbol": "TTWO",
+      "paperValue": 444.633938582104,
+      "exitValue": 441.94215910778206,
+      "level": "pool"
+    }
+  ],
+  "others": {
+    "count": 38,
+    "paperValue": 1552.5830040461328,
+    "exitValue": 1551.861578401331
+  }
+}

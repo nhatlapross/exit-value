@@ -12,13 +12,20 @@ export const MAX_PARTICIPATION = 0.2;
 export const DEFAULT_PARTICIPATION = 0.1;
 
 export interface PlanInput {
+  /** The position in USD as the model sells it: valued at the pools' price when known, else paper value. */
   paperValue: number;
   /** One-sided depth D in USD. */
   depthUsd: number;
+  /** The most one sale can take out before fees; defaults to D (constant-product pools). */
+  capUsd?: number | null;
   volume24hUsd: number;
   /** r, share of 24h volume sold per day (0.05–0.20). */
   participation?: number;
   fee?: number;
+  /** True when `fee` was measured from the pool's trades rather than assumed. */
+  feeMeasured?: boolean;
+  /** True when `fee` is a pump.fun curve's own fee. */
+  feeFromCurve?: boolean;
 }
 
 export interface GradualPlan {
@@ -45,15 +52,26 @@ export function clampParticipation(r: number): number {
   return Math.min(MAX_PARTICIPATION, Math.max(MIN_PARTICIPATION, r));
 }
 
-/** Range for selling V in tranches of size t into depth D. */
-export function gradualBounds(V: Decimal.Value, D: Decimal.Value, tranche: Decimal.Value, fee: Decimal.Value = DEFAULT_FEE) {
+/**
+ * Share of a position (0..1) that one day's tranche sells: r × 24h volume, capped at the whole
+ * position. Null when the position or the volume has no USD value.
+ */
+export function trancheShare(positionUsd: number, volume24hUsd: number, participation: number = DEFAULT_PARTICIPATION): number | null {
+  if (!(positionUsd > 0) || !(volume24hUsd > 0)) return null;
+  return Math.min(1, (clampParticipation(participation) * volume24hUsd) / positionUsd);
+}
+
+/** Range for selling V in tranches of size t into depth D, each sale taking out at most `cap`. */
+export function gradualBounds(V: Decimal.Value, D: Decimal.Value, tranche: Decimal.Value, fee: Decimal.Value = DEFAULT_FEE, cap?: Decimal.Value | null) {
   const v = new Decimal(V);
   const depth = new Decimal(D);
+  const limit = cap === undefined || cap === null ? depth : new Decimal(cap);
   const t = Decimal.min(new Decimal(tranche), v);
   const keep = new Decimal(1).sub(fee);
   if (v.lte(0) || depth.lte(0) || t.lte(0)) return { upperBound: 0, lowerBound: 0 };
-  const lower = depth.mul(v).div(depth.add(v)).mul(keep);
-  const upper = v.mul(depth).div(depth.add(t)).mul(keep);
+  const sale = (x: Decimal) => Decimal.min(depth.mul(x).div(depth.add(x)), limit);
+  const lower = sale(v).mul(keep);
+  const upper = v.div(t).mul(sale(t)).mul(keep);
   return { upperBound: upper.toNumber(), lowerBound: lower.toNumber() };
 }
 
@@ -62,14 +80,20 @@ export function buildPlan(input: PlanInput): ExitPlan {
   const r = clampParticipation(input.participation ?? DEFAULT_PARTICIPATION);
   const V = new Decimal(input.paperValue);
   const D = new Decimal(input.depthUsd);
-  const now = V.gt(0) && D.gt(0) ? D.mul(V).div(D.add(V)) : new Decimal(0);
+  const cap = input.capUsd === undefined || input.capUsd === null ? D : new Decimal(input.capUsd);
+  const now = V.gt(0) && D.gt(0) ? Decimal.min(D.mul(V).div(D.add(V)), cap) : new Decimal(0);
   const sellNow = {
     exitValue: now.mul(1 - fee).toNumber(),
-    priceImpact: V.gt(0) && D.gt(0) ? V.div(D.add(V)).toNumber() : 0,
+    priceImpact: V.gt(0) && D.gt(0) ? new Decimal(1).sub(now.div(V)).toNumber() : 0,
   };
   const assumptions = [
-    `Constant-product pool with one-sided depth ${money(D.toNumber())} (half of total pool reserves).`,
-    `Swap fee assumed at ${(fee * 100).toFixed(1)}% because pool data has no fee field.`,
+    `Constant-product model with one-sided depth ${money(D.toNumber())}: what the counted pools hold of the token, or what their recent trades show where liquidity is concentrated.`,
+    ...(cap.lt(D) ? [`One sale is assumed to take out at most ${money(cap.toNumber())} (concentrated liquidity, or pools that hold little on the other side).`] : []),
+    input.feeMeasured
+      ? `Swap fee ${(fee * 100).toFixed(2)}%, measured from the main pool's recent trades.`
+      : input.feeFromCurve
+        ? `Swap fee ${(fee * 100).toFixed(2)}%, the pump.fun curve's own fee.`
+        : `Swap fee assumed at ${(fee * 100).toFixed(1)}%: this token's pool trades were not available to measure it.`,
     "Splitting a sale does not create liquidity: if nobody buys between tranches, the total equals selling at once (lower bound).",
     "The upper bound assumes the pool fully refills between tranches.",
   ];
@@ -82,7 +106,7 @@ export function buildPlan(input: PlanInput): ExitPlan {
   const tranche = vol.mul(r);
   const days = V.div(tranche);
   const tranches = Math.max(1, Math.ceil(days.toNumber()));
-  const { upperBound, lowerBound } = gradualBounds(V, D, tranche, fee);
+  const { upperBound, lowerBound } = gradualBounds(V, D, tranche, fee, cap);
   assumptions.push(`One tranche per day of ${(r * 100).toFixed(0)}% of 24h volume (${money(tranche.toNumber())}).`);
   return {
     sellNow,

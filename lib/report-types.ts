@@ -15,6 +15,22 @@ export interface PoolSummary {
   reserveUsd: number | null;
   volume24hUsd: number | null;
   createdAt: string | null;
+  /** True when the pool counts toward depth (it traded in the last 24h, or the token is quiet but traded recently). */
+  counted: boolean;
+  /** Depth this pool adds, and what it was read from; null when the pool does not count. */
+  depthUsd: number | null;
+  /** True for a pump.fun curve this token cannot be sold into (another coin's curve, or its own after it completed). */
+  spentCurve?: boolean;
+  depthBasis: "balances" | "trades" | "concentrated" | "reserve" | "curve" | null;
+  /** USD value of what the pool holds of this token and of the other side, when CoinGecko returned its balances. */
+  tokenSideUsd: number | null;
+  otherSideUsd: number | null;
+  /** The most one sale can take out of this pool, as the model counts it. */
+  capUsd: number | null;
+  /** Trade pairs behind this pool's fit, when its trades were used (depth or fee). */
+  tradePairs: number | null;
+  /** Fee measured from this pool's trades (fraction); null when not measured. */
+  fee: number | null;
   eventsCoverage: "covered" | "not_covered" | "error" | "not_checked";
 }
 
@@ -30,7 +46,7 @@ export interface TokenReport extends TokenExit {
   amountRaw: string;
   decimals: number;
   h24PriceChange: number | null;
-  /** True when the token was analysed at pool level (top 20 by value). */
+  /** True when the token was analysed at pool level (the largest tokens by value). */
   deep: boolean;
   pools: PoolSummary[];
   risk: RiskSummary | null;
@@ -50,9 +66,9 @@ export interface WalletReport {
   unpriced: TokenReport[];
   totalHoldings: number;
   pnl: { paperPnl: number; exitPnl: number; tokensCovered: number; realizedPnl: number | null } | null;
-  /** Up to 10 largest non-base tokens to compare against Jupiter. */
-  quoteCandidates: { address: string; symbol: string; amountRaw: string; estimate: number }[];
-  assumptions: { fee: number; participation: number; deepTokens: number };
+  /** Tokens to quote on Jupiter: the 10 largest non-base ones, plus up to 5 the model counts as $0 for lack of trades. */
+  quoteCandidates: { address: string; symbol: string; amountRaw: string; estimate: number; paperValue: number }[];
+  assumptions: { fee: number; participation: number; deepTokens: number; tradeTokens: number };
   sources: Source[];
   warnings: string[];
   /** True when the time budget ran out before every secondary call returned. */

@@ -41,7 +41,10 @@ async function main() {
   const meta = await g.json();
   check("GET 200 with action headers", g.ok && g.headers.get("x-action-version") === "2.4" && g.headers.get("x-blockchain-ids") === "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp");
   check("GET has icon, title, description, label", ["icon", "title", "description", "label"].every((k) => typeof meta[k] === "string" && meta[k].length > 0), meta.title);
-  check("GET has 4 linked actions incl. a parameter", meta.links?.actions?.length === 4 && meta.links.actions[3].parameters?.[0]?.name === "pct");
+  const actions: { label: string; href: string; parameters?: { name: string }[] }[] = meta.links?.actions ?? [];
+  const trancheAction = actions.find((a) => a.label === "Sell today's tranche");
+  check("GET has the percentage actions incl. a parameter", actions.filter((a) => /pct=/.test(a.href)).length === 4 && actions.at(-1)?.parameters?.[0]?.name === "pct");
+  check("GET offers today's tranche when the token has 24h volume", (token.volume24hUsd ?? 0) > 0 ? !!trancheAction && /tranche=10$/.test(trancheAction.href) : !trancheAction, trancheAction?.href);
   check("description has liquidity numbers and attribution", /Pool depth \$/.test(meta.description) && meta.description.includes("Data by CoinGecko API"), meta.description);
   const icon = await fetch(meta.icon);
   check("icon is a PNG", icon.ok && (icon.headers.get("content-type") ?? "").startsWith("image/png"));
@@ -59,6 +62,20 @@ async function main() {
     const err = sim.error?.message ?? sim.result?.value.err;
     const tail = (sim.result?.value.logs ?? []).slice(-3).join(" | ");
     check("mainnet simulation succeeds (no signature, nothing sent)", !err, err ? `${JSON.stringify(err)} ${tail}` : `units ${sim.result?.value.unitsConsumed}`);
+  }
+
+  // One day of a gradual plan: 10% of 24h volume, sized on the server from CoinGecko volume and the on-chain balance.
+  if (trancheAction) {
+    const t = await fetch(trancheAction.href, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: holder }) });
+    const tb = await t.json();
+    check("tranche POST returns a transaction sized from 24h volume", t.ok && typeof tb.transaction === "string" && /today's tranche: 10% of 24h volume, [\d.]+% of your balance/.test(tb.message ?? ""), tb.message ?? JSON.stringify(tb));
+    if (tb.transaction) {
+      const sim = await simulate(tb.transaction);
+      const err = sim.error?.message ?? sim.result?.value.err;
+      check("tranche transaction simulates on mainnet", !err, err ? JSON.stringify(err) : `units ${sim.result?.value.unitsConsumed}`);
+    }
+    const t2 = await fetch(`${base}/api/actions/sell?mint=${mint}&tranche=90`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: holder }) });
+    check("tranche share out of range rejected", t2.status === 400);
   }
 
   // POST error cases

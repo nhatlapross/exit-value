@@ -44,3 +44,13 @@ next-env.d.ts
 
 # local editor settings
 .vscode/
+
+# Serena (coding agent tool) local data
+.serena/
+
+# Claude Code local settings and knowledge-graph output
+.claude/settings.local.json
+graphify-out/
+
+# working copies of the accuracy samples (duplicates of data/accuracy*.json)
+data/study/

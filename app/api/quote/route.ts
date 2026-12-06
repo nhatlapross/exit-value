@@ -1,11 +1,14 @@
 import type { NextRequest } from "next/server";
 import { isSolanaAddress } from "@/lib/address";
+import { tooMany, tooManyResponse } from "@/lib/ratelimit";
 import { quoteError } from "@/lib/engine/exit";
 import type { QuoteResponse } from "@/lib/report-types";
 import { quoteToUsdc } from "@/lib/server/jupiter";
 
 /** GET /api/quote?mint=…&amount=<raw>&estimate=<usd>: Jupiter quote for selling the full amount into USDC. */
 export async function GET(req: NextRequest) {
+  const wait = tooMany(req, "quote");
+  if (wait) return tooManyResponse(wait);
   const sp = req.nextUrl.searchParams;
   const mint = sp.get("mint") ?? "";
   const amount = sp.get("amount") ?? "";

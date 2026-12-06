@@ -1,39 +1,21 @@
 import type { ReactNode } from "react";
 import type { ConfidenceLevel, Severity } from "@/lib/engine/types";
-
-/** Hover/focus tooltip explaining how a number is calculated. */
-export function Info({ children, label = "How is this calculated?" }: { children: ReactNode; label?: string }) {
-  return (
-    <span className="group relative inline-flex align-middle">
-      <button
-        type="button"
-        aria-label={label}
-        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-zinc-600 text-[10px] leading-none text-zinc-400 hover:border-zinc-300 hover:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-      >
-        ?
-      </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none invisible absolute left-1/2 top-6 z-30 w-72 -translate-x-1/2 rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-zinc-300 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
-      >
-        {children}
-      </span>
-    </span>
-  );
-}
+import { Mark } from "./Mark";
 
 const LEVEL: Record<ConfidenceLevel, { label: string; cls: string; tip: string }> = {
-  live: { label: "Live quote", cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300", tip: "Jupiter /swap/v2/order quote for selling the full balance into USDC." },
-  pool: { label: "Estimated (pool-level)", cls: "border-sky-500/40 bg-sky-500/10 text-sky-300", tip: "Constant-product estimate from the summed reserve_in_usd of up to 20 pools (CoinGecko token pools endpoint)." },
-  estimated: { label: "Estimated", cls: "border-amber-500/40 bg-amber-500/10 text-amber-300", tip: "Constant-product estimate from total_reserve_in_usd (CoinGecko wallet balances endpoint)." },
-  base: { label: "Base asset", cls: "border-zinc-600 bg-zinc-800 text-zinc-300", tip: "SOL, USDC and USDT are treated as fully liquid: exit value equals paper value." },
-  none: { label: "No market", cls: "border-rose-500/40 bg-rose-500/10 text-rose-300", tip: "No price or no liquidity, so the exit value is $0." },
+  live: { label: "Live quote", cls: "bg-gain", tip: "Jupiter /swap/v2/order quote for selling the full balance into USDC." },
+  pool: { label: "Estimated (pool-level)", cls: "bg-note", tip: "Constant-product estimate from what the token's pools hold (CoinGecko token pools and per-side pool balances), counting the pools that traded in the last 24 hours." },
+  estimated: { label: "Estimated", cls: "bg-warn", tip: "Constant-product estimate from total_reserve_in_usd (CoinGecko wallet balances endpoint). Used for tokens outside the wallet's largest positions." },
+  base: { label: "Base asset", cls: "bg-rule-2", tip: "SOL, USDC and USDT are treated as fully liquid: exit value equals paper value, both at CoinGecko's market price." },
+  none: { label: "No market", cls: "bg-loss", tip: "No price, no liquidity, or no pool has traded for more than a month, so the exit value is $0." },
 };
 
+/** Where a token's exit value comes from: the same coloured square as the legend under the wallet totals, and the name. */
 export function LevelBadge({ level }: { level: ConfidenceLevel }) {
   const l = LEVEL[level];
   return (
-    <span title={l.tip} className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${l.cls}`}>
+    <span title={l.tip} className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-ink-2">
+      <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 ${l.cls}`} />
       {l.label}
     </span>
   );
@@ -42,32 +24,69 @@ export function LevelBadge({ level }: { level: ConfidenceLevel }) {
 export const levelLabel = (l: ConfidenceLevel) => LEVEL[l].label;
 
 const SEV: Record<Severity, string> = {
-  info: "border-zinc-600 bg-zinc-800/80 text-zinc-300",
-  warn: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  danger: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+  info: "border-rule-2 bg-sheet-2/80 text-ink-2",
+  warn: "border-warn/40 bg-warn-wash text-warn",
+  danger: "border-loss/40 bg-loss-wash text-loss",
 };
 
 export function FlagChip({ label, severity, onClick, active }: { label: string; severity: Severity; onClick?: () => void; active?: boolean }) {
-  const cls = `inline-flex whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${SEV[severity]} ${active ? "ring-1 ring-white/40" : ""}`;
+  const cls = `inline-flex whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider ${SEV[severity]} ${active ? "ring-1 ring-ink" : ""}`;
   if (!onClick) return <span className={cls}>{label}</span>;
   return (
-    <button type="button" onClick={onClick} className={`${cls} hover:brightness-125`}>
+    <button type="button" onClick={onClick} className={`${cls} hover:brightness-90`}>
       {label}
     </button>
   );
 }
 
-export function Attribution({ className = "" }: { className?: string }) {
+export const COINGECKO_API_URL = "https://www.coingecko.com/en/api/?utm_source=exitvalue&utm_medium=referral";
+
+/**
+ * CoinGecko's attribution, as its brand guide asks for on-chain data: the words, then the official
+ * CoinGecko API logo (unaltered, from its brand kit) linking to the API page. `tone` picks the logo
+ * made for a light or a dark background.
+ */
+export function Attribution({ className = "", tone = "light" }: { className?: string; tone?: "light" | "dark" }) {
   return (
-    <p className={`text-xs text-zinc-500 ${className}`}>
-      Data by{" "}
-      <a href="https://www.coingecko.com/en/api/?utm_source=exitvalue&utm_medium=referral" target="_blank" rel="noopener noreferrer" className="font-medium text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white">
-        CoinGecko API
+    <p className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${tone === "dark" ? "text-paper/70" : "text-ink-3"} ${className}`}>
+      <span>On-chain data provided by</span>
+      <a href={COINGECKO_API_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 transition-opacity hover:opacity-80">
+        {/* eslint-disable-next-line @next/next/no-img-element -- an SVG logo, served as is */}
+        <img src={tone === "dark" ? "/partners/coingecko-api-on-dark.svg" : "/partners/coingecko-api.svg"} alt="CoinGecko API" width={1000} height={182} className="h-[1.45em] w-auto" />
       </a>
     </p>
   );
 }
 
+export const SOLANA_URL = "https://solana.com";
+
+/**
+ * Where the sales happen, for a dark background: the words, then Solana's official wordmark for
+ * dark backgrounds (unaltered, from its brand kit), linking to solana.com. Credit, not endorsement.
+ */
+export function SolanaCredit({ className = "", words = "Quotes, sales and Blinks on" }: { className?: string; words?: string }) {
+  return (
+    <p className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-paper/70 ${className}`}>
+      <span>{words}</span>
+      <a href={SOLANA_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 transition-opacity hover:opacity-80">
+        {/* eslint-disable-next-line @next/next/no-img-element -- an SVG logo, served as is */}
+        <img src="/partners/solana-on-dark.svg" alt="Solana" width={646} height={96} className="h-[1.05em] w-auto" />
+      </a>
+    </p>
+  );
+}
+
+/** A sheet of the receipt. */
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-zinc-800 bg-zinc-900/60 ${className}`}>{children}</section>;
+  return <section className={`sheet ${className}`}>{children}</section>;
+}
+
+/** The logo: the receipt mark next to the name, set in the receipt's serif. */
+export function Wordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-[0.35em] font-display text-[1.45rem] leading-none text-ink ${className}`}>
+      <Mark className="h-[1.2em] w-[1.2em] shrink-0" />
+      Exit Value
+    </span>
+  );
 }

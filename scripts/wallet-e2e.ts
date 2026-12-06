@@ -100,7 +100,7 @@ async function main() {
       check("A", "review lists sell amount, expected, minimum, slippage, impact", ["You sell", "Expected USDC", "Minimum USDC received", "Max slippage", "Price impact"].every((k) => reviewText.includes(k)), reviewText.replace(/\n/g, " | "));
       await dialog.getByRole("button", { name: "Sign and send" }).click();
       const failed = await dialog.getByText("Sale did not go through").waitFor({ timeout: 60_000 }).then(() => true).catch(() => false);
-      const reason = failed ? await dialog.locator("p.text-rose-200\\/90").innerText().catch(() => "") : "";
+      const reason = failed ? await dialog.getByTestId("sale-failure-reason").innerText().catch(() => "") : "";
       check("A", "invalid signature is rejected and the reason is shown", failed && reason.length > 0, reason);
       const confirmed = await dialog.getByText("Sale confirmed").isVisible().catch(() => false);
       check("A", "nothing was confirmed on-chain", !confirmed);
@@ -137,7 +137,13 @@ async function main() {
     await page.goto(`${base}/w/${fresh.publicKey.toBase58()}`);
     await waitForReport(page);
     check("C", "empty wallet shows the empty state", await page.getByText("No priced tokens in this wallet").isVisible());
-    check("C", "attribution visible on empty state", await page.getByText("Data by").first().isVisible());
+    // CoinGecko's attribution: the words, then its API logo linking to the API page.
+    const attribution = page.getByRole("link", { name: "CoinGecko API" }).first();
+    check(
+      "C",
+      "attribution visible on empty state",
+      (await page.getByText("On-chain data provided by").first().isVisible()) && (await attribution.isVisible()) && /coingecko\.com\/en\/api/.test((await attribution.getAttribute("href")) ?? ""),
+    );
     await page.screenshot({ path: "docs/screenshots/empty-wallet.png" });
     await ctx.close();
   }

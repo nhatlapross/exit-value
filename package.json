@@ -15,8 +15,10 @@
     "check-secrets": "tsx --env-file=.env scripts/check-secrets.ts",
     "browsers": "playwright install chromium",
     "screenshots": "tsx scripts/screenshots.ts",
+    "brand": "tsx scripts/brand-assets.ts",
     "wallet-e2e": "tsx scripts/wallet-e2e.ts",
-    "blink-e2e": "tsx --env-file=.env scripts/blink-e2e.ts"
+    "blink-e2e": "tsx --env-file=.env scripts/blink-e2e.ts",
+    "accuracy": "tsx --env-file=.env scripts/accuracy-run.ts"
   },
   "dependencies": {
     "@solana/wallet-adapter-base": "^0.9.28",
@@ -27,13 +29,15 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.187.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "playwright": "^1.65.2",

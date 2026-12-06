@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { isSolanaAddress, shortAddress } from "@/lib/address";
 import { usd } from "@/lib/format";
 import { buildReport } from "@/lib/server/report";
+import { Mark } from "../../components/Mark";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -27,28 +28,38 @@ export default async function Image({ params }: { params: Promise<{ address: str
     }
   }
 
+  // The receipt: paper, ink, and one red for what is lost.
+  const ink = "#17140f";
+  const faded = "#6b6456";
+  const loss = "#b92c18";
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#09090b", color: "#f4f4f5", padding: "64px 72px", fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#f3efe6", color: ink, padding: "60px 72px", fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 28 }}>
-          <span style={{ color: "#34d399", fontWeight: 700, letterSpacing: 2 }}>EXIT VALUE</span>
-          <span style={{ color: "#71717a" }}>Wallet {shortAddress(address)}</span>
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <Mark size={44} />
+            <span style={{ fontWeight: 700, letterSpacing: 2, marginLeft: 14 }}>EXIT VALUE</span>
+          </div>
+          <span style={{ color: faded }}>Wallet {shortAddress(address)}</span>
         </div>
-        <div style={{ display: "flex", marginTop: 70, gap: 60 }}>
+        <div style={{ display: "flex", marginTop: 64, gap: 60 }}>
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <span style={{ fontSize: 28, color: "#a1a1aa", textTransform: "uppercase", letterSpacing: 3 }}>Paper value</span>
-            <span style={{ fontSize: 96, fontWeight: 700, marginTop: 8 }}>{paper}</span>
+            <span style={{ fontSize: 26, color: faded, textTransform: "uppercase", letterSpacing: 4 }}>Paper value</span>
+            <div style={{ display: "flex", position: "relative", marginTop: 8, alignSelf: "flex-start" }}>
+              <span style={{ fontSize: 92, fontWeight: 700, color: faded }}>{paper}</span>
+              {ratio < 1 && haircut !== "" && <div style={{ display: "flex", position: "absolute", left: -8, right: -8, top: "52%", height: 6, background: loss }} />}
+            </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-            <span style={{ fontSize: 28, color: "#a1a1aa", textTransform: "uppercase", letterSpacing: 3 }}>Exit value</span>
-            <span style={{ fontSize: 96, fontWeight: 700, marginTop: 8, color: "#6ee7b7" }}>{exit}</span>
+            <span style={{ fontSize: 26, color: ink, textTransform: "uppercase", letterSpacing: 4 }}>Exit value</span>
+            <span style={{ fontSize: 92, fontWeight: 700, marginTop: 8 }}>{exit}</span>
           </div>
         </div>
-        <div style={{ display: "flex", marginTop: 48, height: 24, width: "100%", borderRadius: 12, background: "rgba(244,63,94,0.3)" }}>
-          <div style={{ display: "flex", width: `${ratio * 100}%`, height: 24, borderRadius: 12, background: "#34d399" }} />
+        <div style={{ display: "flex", marginTop: 44, height: 24, width: "100%", border: `2px solid ${ink}`, background: loss }}>
+          <div style={{ display: "flex", width: `${ratio * 100}%`, height: 20, background: ink }} />
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", fontSize: 26, color: "#71717a" }}>
-          <span style={{ color: "#fda4af" }}>{haircut}</span>
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", paddingTop: 22, borderTop: "2px dashed #b9b09c", fontSize: 26, color: faded }}>
+          <span style={{ color: loss, fontWeight: 700 }}>{haircut}</span>
           <span>Data by CoinGecko API</span>
         </div>
       </div>

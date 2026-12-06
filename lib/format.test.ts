@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { errorPct, haircutPct, usd } from "./format";
+
+describe("usd", () => {
+  it("keeps the usual precision for ordinary amounts", () => {
+    expect(usd(215060.96)).toBe("$215,061");
+    expect(usd(18.31)).toBe("$18.31");
+    expect(usd(0.0017)).toBe("$0.0017");
+    expect(usd(0)).toBe("$0.00");
+    expect(usd(null)).toBe("—");
+  });
+  it("shows two significant digits for sub-cent dust instead of $0.0000", () => {
+    expect(usd(0.00002493)).toBe("$0.000025");
+    expect(usd(0.0000000312)).toBe("$0.000000031");
+    expect(usd(-0.00002493)).toBe("-$0.000025");
+  });
+});
+
+describe("haircutPct", () => {
+  it("shows a loss as a plain percentage", () => {
+    expect(haircutPct(0.234)).toBe("23.4%");
+    expect(haircutPct(0)).toBe("0.0%");
+  });
+  it("shows a quote above paper value as a gain, never as a negative haircut", () => {
+    expect(haircutPct(-0.639)).toBe("+63.9%");
+    expect(haircutPct(-0.0002)).toBe("0.0%");
+    expect(haircutPct(null)).toBe("—");
+  });
+});
+
+describe("errorPct", () => {
+  it("is a signed percentage, capped where the exact figure stops meaning anything", () => {
+    expect(errorPct(0.152)).toBe("+15.2%");
+    expect(errorPct(-0.097)).toBe("-9.7%");
+    expect(errorPct(4.09)).toBe("+409.0%");
+    expect(errorPct(156840890715.18)).toBe("over +1,000%");
+    expect(errorPct(null)).toBe("—");
+  });
+});

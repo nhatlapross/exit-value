@@ -1,0 +1,1 @@
+Exit Value: your wallet says one number, the pools pay another. A receipt for a sample Solana wallet shows its paper value struck out next to its exit value.

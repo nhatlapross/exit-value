@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { isSolanaAddress } from "@/lib/address";
+import { tooMany, tooManyResponse } from "@/lib/ratelimit";
 import { createSellOrder, execute } from "@/lib/server/jupiter";
 
 /**
@@ -8,6 +9,8 @@ import { createSellOrder, execute } from "@/lib/server/jupiter";
  * The server never holds keys; the browser wallet signs.
  */
 export async function POST(req: NextRequest) {
+  const wait = tooMany(req, "order");
+  if (wait) return tooManyResponse(wait);
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return Response.json({ error: "Expected a JSON body." }, { status: 400 });
 

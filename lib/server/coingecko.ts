@@ -1,6 +1,7 @@
 import "server-only";
 import { fitTrades, type PoolTrade, type TradeFit } from "../engine/trades";
 import type { HolderInput, PoolSides } from "../engine/types";
+import { tokenImage } from "../token-image";
 import { cached, limiter, sleep } from "./cache";
 
 /**
@@ -271,11 +272,13 @@ export async function getPoolSides(addresses: string[]): Promise<Map<string, Poo
 export interface CgTokenLight {
   price_usd: string | null;
   volume_h24: string | null;
+  /** The token's icon on CoinGecko's image hosts, or null (lib/token-image.ts). */
+  image_url: string | null;
 }
 
 /**
- * GET /onchain/networks/solana/tokens/multi/{addresses}: fresh price and 24h volume of up to 50
- * tokens per call. Tokens CoinGecko does not return are simply absent from the map.
+ * GET /onchain/networks/solana/tokens/multi/{addresses}: fresh price, 24h volume and icon of up to
+ * 50 tokens per call. Tokens CoinGecko does not return are simply absent from the map.
  */
 export async function getTokensLight(mints: string[]): Promise<Map<string, CgTokenLight>> {
   const out = new Map<string, CgTokenLight>();
@@ -284,14 +287,14 @@ export async function getTokensLight(mints: string[]): Promise<Map<string, CgTok
   await Promise.all(
     chunks.map(async (chunk) => {
       const rows = await cached(`light:${chunk.join(",")}`, TTL_POOLS, async () => {
-        const r = await get<{ data?: { attributes: { address: string; price_usd: string | null; volume_usd?: { h24?: string | null } } }[] }>(
+        const r = await get<{ data?: { attributes: { address: string; price_usd: string | null; volume_usd?: { h24?: string | null }; image_url?: string | null } }[] }>(
           `/onchain/networks/solana/tokens/multi/${chunk.join(",")}`,
           endpoint,
         );
         if (r.status !== 200 || !r.body?.data) throw new UpstreamError(`CoinGecko tokens/multi returned ${r.status}`, r.status, endpoint);
         return r.body.data.map((t) => t.attributes);
       });
-      for (const t of rows) out.set(t.address, { price_usd: t.price_usd, volume_h24: t.volume_usd?.h24 ?? null });
+      for (const t of rows) out.set(t.address, { price_usd: t.price_usd, volume_h24: t.volume_usd?.h24 ?? null, image_url: tokenImage(t.image_url) });
     }),
   );
   return out;

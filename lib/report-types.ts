@@ -43,6 +43,8 @@ export interface TokenPnl {
 }
 
 export interface TokenReport extends TokenExit {
+  /** The token's icon on CoinGecko's image hosts (lib/token-image.ts); shown only, never used in a figure. */
+  image?: string | null;
   amountRaw: string;
   decimals: number;
   h24PriceChange: number | null;

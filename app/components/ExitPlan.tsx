@@ -8,6 +8,7 @@ import { buildPlan, DEFAULT_PARTICIPATION, MAX_PARTICIPATION, MIN_PARTICIPATION 
 import { amount, days, pct, usd } from "@/lib/format";
 import { buildIcs, MAX_PLAN_REMINDERS, planReminders } from "@/lib/ics";
 import type { QuoteResponse, TokenReport } from "@/lib/report-types";
+import { TokenIcon } from "./TokenIcon";
 
 interface Order {
   transaction: string;
@@ -155,6 +156,7 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
           <div>
             <p className="label text-ink-3">Exit plan</p>
             <h2 className="font-display mt-1 text-3xl leading-tight">
+              <TokenIcon src={token.image} symbol={token.symbol} size={30} className="mr-2.5 align-[-0.2em]" />
               {token.symbol} <span className="font-sans text-sm font-normal text-ink-3">· {amount(token.balance)} tokens · paper {usd(token.paperValue)}</span>
             </h2>
           </div>

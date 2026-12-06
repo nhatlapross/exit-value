@@ -7,6 +7,7 @@ import { QUIET_DAYS_MAX } from "@/lib/engine/exit";
 import type { Flag } from "@/lib/engine/types";
 import { amount, days, haircutPct, pct, signedPct, timeAgo, usd, utc } from "@/lib/format";
 import type { QuoteResponse, TokenReport } from "@/lib/report-types";
+import { TokenIcon } from "./TokenIcon";
 import { Card, FlagChip, LevelBadge } from "./ui";
 
 const PAGE = 25;
@@ -60,9 +61,14 @@ export function TokenTable({
                     className={`cursor-pointer border-b border-rule transition hover:bg-sheet-2/30 ${isOpen ? "bg-sheet-2/30" : ""}`}
                   >
                     <td className="px-5 py-3">
-                      <div className="font-medium text-ink">{t.symbol}</div>
-                      <div className="max-w-[180px] truncate text-xs text-ink-3" title={t.name}>
-                        {amount(t.balance)} · {t.name}
+                      <div className="flex items-center gap-3">
+                        <TokenIcon src={t.image} symbol={t.symbol} size={28} />
+                        <div className="min-w-0">
+                          <div className="font-medium text-ink">{t.symbol}</div>
+                          <div className="max-w-[180px] truncate text-xs text-ink-3" title={t.name}>
+                            {amount(t.balance)} · {t.name}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="tabular px-3 py-3 text-right text-ink-2">{usd(t.paperValue)}</td>

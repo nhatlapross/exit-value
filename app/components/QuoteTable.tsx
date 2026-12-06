@@ -2,6 +2,7 @@ import Link from "next/link";
 import { pct, signedPct, usd, utc } from "@/lib/format";
 import { bestOrder, type PartQuote } from "@/lib/engine/partial";
 import type { QuoteResponse, TokenReport, WalletReport } from "@/lib/report-types";
+import { TokenIcon } from "./TokenIcon";
 import { Card } from "./ui";
 
 export function QuoteTable({
@@ -65,7 +66,12 @@ export function QuoteTable({
               const error = errors[c.address] ?? null;
               return (
                 <tr key={c.address} className="border-b border-rule">
-                  <td className="px-5 py-2.5 font-medium">{c.symbol}</td>
+                  <td className="px-5 py-2.5 font-medium">
+                    <span className="flex items-center gap-2.5">
+                      <TokenIcon src={t?.image} symbol={c.symbol} size={20} />
+                      {c.symbol}
+                    </span>
+                  </td>
                   <td className="tabular px-3 py-2.5 text-right text-ink-2">{usd(t?.paperValue)}</td>
                   <td className="tabular px-3 py-2.5 text-right text-ink-2">
                     {c.estimate > 0 ? usd(c.estimate) : <span className="text-ink-3" title="The model does not value this token (its pools have not traded recently, or there is no liquidity data). The live quote decides.">Not estimated</span>}

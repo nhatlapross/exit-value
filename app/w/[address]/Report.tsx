@@ -27,6 +27,7 @@ import { ExitPlan } from "../../components/ExitPlan";
 import { Headline } from "../../components/Headline";
 import { QuoteTable } from "../../components/QuoteTable";
 import { TokenTable } from "../../components/TokenTable";
+import { TokenIcon } from "../../components/TokenIcon";
 import { Attribution, Card } from "../../components/ui";
 import { WalletInput } from "../../components/WalletInput";
 
@@ -328,7 +329,8 @@ export function Report({ address }: { address: string }) {
               <p className="mt-1 text-xs text-ink-3">CoinGecko returned no price for these tokens. They are left out of the paper total and count as $0.</p>
               <p className="mt-2 flex flex-wrap gap-2 text-xs text-ink-2">
                 {report.unpriced.map((t) => (
-                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="rounded border border-rule px-2 py-1 hover:border-rule-2">
+                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded border border-rule px-2 py-1 hover:border-rule-2">
+                    {t.image && <TokenIcon src={t.image} symbol={t.symbol} size={14} />}
                     {t.symbol || shortAddress(t.address)}
                   </a>
                 ))}

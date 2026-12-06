@@ -9,6 +9,7 @@ import { getQuoteAssetPrices, getRemoveEvents, getTokenPools, getTokensLight, ge
 import { completePoolData, type TokenPoolData } from "./pooldata";
 import { quoteTokens } from "../engine/partial";
 import { getMintAuthorities } from "./solana";
+import { iconMint } from "../token-image";
 
 /** Liquidity removals are looked up for the largest tokens only; they cost up to 3 calls per token. */
 const EVENT_TOKENS = 20;
@@ -63,6 +64,10 @@ export async function buildReport(address: string): Promise<WalletReport> {
   const lightAt = new Date().toISOString();
   const light1P: Promise<Map<string, CgTokenLight>> = lightList.length ? getTokensLight(lightList).catch(() => new Map()) : Promise.resolve(new Map());
   const eventSet = new Set(deepList.slice(0, EVENT_TOKENS));
+  // Icons for the tokens that call leaves out (those analysed in depth, and SOL, USDC and USDT):
+  // one more call of at most 43 tokens. An icon is only shown; no figure depends on it.
+  const iconList = [...new Set([...page1Priced.filter((b) => BASE_ASSET_MINTS.has(b.address)).map((b) => iconMint(b.address)), ...deepList])];
+  const iconsP: Promise<Map<string, CgTokenLight>> = iconList.length ? getTokensLight(iconList).catch(() => new Map()) : Promise.resolve(new Map());
 
   // SOL, USDC and USDT held in the wallet are valued at CoinGecko's market price: the balances
   // endpoint's own price for SOL can lag it by a few percent for hours (docs/data-check.md).
@@ -154,22 +159,27 @@ export async function buildReport(address: string): Promise<WalletReport> {
   const timeLeft = () => Math.max(MIN_WAIT_MS, started + BUDGET_MS - Date.now());
   const until = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
     Promise.race([p, new Promise<T>((r) => setTimeout(() => ((late = true), r(fallback)), timeLeft()))]);
-  const [rest, , pnl, light1, light2, market] = await Promise.all([
+  // Icons that miss the deadline are left out without marking the report partial.
+  const iconsBy = Promise.race([iconsP, new Promise<Map<string, CgTokenLight>>((r) => setTimeout(() => r(new Map()), timeLeft()))]);
+  const [rest, , pnl, light1, light2, market, icons] = await Promise.all([
     until(restP, null),
     until(deepP, undefined),
     until(pnlP, null),
     until(light1P, new Map<string, CgTokenLight>()),
     until(light2P, new Map<string, CgTokenLight>()),
     until(marketP, {} as Record<string, string>),
+    iconsBy,
   ]);
   const light = new Map([...light1, ...light2]);
+  const images = new Map<string, string>();
+  for (const [mint, t] of [...icons, ...light]) if (t.image_url) images.set(mint, t.image_url);
   if (pendingTrades.length) late = true;
   const partial = late;
   if (partial) {
     // On serverless hosts the function is frozen once the response is sent. `after` keeps it alive
     // until the unfinished calls settle, so they really do fill the cache for the client's refresh.
     try {
-      after(() => Promise.allSettled([restP, deepP, pnlP, light1P, light2P, marketP, ...pendingTrades]));
+      after(() => Promise.allSettled([restP, deepP, pnlP, light1P, light2P, marketP, iconsP, ...pendingTrades]));
     } catch {
       // Not inside a request (scripts, tests): the promises simply keep running.
     }
@@ -264,6 +274,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
     });
     return {
       ...exit,
+      image: images.get(iconMint(b.address)) ?? null,
       flags: [...exit.flags, ...riskFlags],
       amountRaw: b.balance_raw,
       decimals: b.decimals,

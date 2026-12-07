@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorPct, haircutPct, usd } from "./format";
+import { counted, errorPct, haircutPct, usd } from "./format";
 
 describe("usd", () => {
   it("keeps the usual precision for ordinary amounts", () => {
@@ -35,5 +35,14 @@ describe("errorPct", () => {
     expect(errorPct(4.09)).toBe("+409.0%");
     expect(errorPct(156840890715.18)).toBe("over +1,000%");
     expect(errorPct(null)).toBe("—");
+  });
+});
+
+describe("counted", () => {
+  it("puts the noun in the singular for one and in the plural otherwise", () => {
+    expect(counted(1, "day")).toBe("1 day");
+    expect(counted(2, "day")).toBe("2 days");
+    expect(counted(0, "daily reminder")).toBe("0 daily reminders");
+    expect(counted(21, "daily reminder")).toBe("21 daily reminders");
   });
 });

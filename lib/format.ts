@@ -60,6 +60,11 @@ export function days(n: number | null | undefined): string {
   return `${n.toFixed(n < 10 ? 1 : 0)} days`;
 }
 
+/** A count with its noun: "1 day", "2 days". The plural adds "s" to the last word. */
+export function counted(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 export function timeAgo(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return "—";
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);

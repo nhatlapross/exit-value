@@ -6,7 +6,7 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_FEE } from "@/lib/engine/exit";
 import { buildPlan, DEFAULT_PARTICIPATION, MAX_PARTICIPATION, MIN_PARTICIPATION } from "@/lib/engine/plan";
-import { amount, days, pct, usd } from "@/lib/format";
+import { amount, counted, days, pct, usd } from "@/lib/format";
 import { buildIcs, MAX_PLAN_REMINDERS, planReminders } from "@/lib/ics";
 import type { QuoteResponse, TokenReport } from "@/lib/report-types";
 import { simulateCpmmSlice } from "./report/ExitCurveSparkline";
@@ -319,7 +319,7 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
         {g && g.tranches > 1 && (
           <div className="mt-5 border-t border-rule pt-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold">Remaining {g.tranches - 1} days</h3>
+              <h3 className="text-sm font-semibold">Remaining {counted(g.tranches - 1, "day")}</h3>
               <span className="font-mono text-[10.5px] text-ink-3">Manual daily signing · no auto-sell</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-3">

@@ -5,7 +5,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useEffect, useMemo, useState } from "react";
 import { buildPlan, DEFAULT_PARTICIPATION, MAX_PARTICIPATION, MIN_PARTICIPATION } from "@/lib/engine/plan";
-import { amount, days, pct, usd } from "@/lib/format";
+import { amount, counted, days, pct, usd } from "@/lib/format";
 import { buildIcs, MAX_PLAN_REMINDERS, planReminders } from "@/lib/ics";
 import type { QuoteResponse, TokenReport } from "@/lib/report-types";
 import { TokenIcon } from "./TokenIcon";
@@ -249,14 +249,14 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
 
         {g && g.tranches > 1 && (
           <div className="mt-5 border-t border-rule pt-5">
-            <h3 className="text-sm font-semibold">Follow the plan on the other {g.tranches - 1} days</h3>
+            <h3 className="text-sm font-semibold">Follow the plan on the other {counted(g.tranches - 1, "day")}</h3>
             <p className="mt-1 text-xs leading-relaxed text-ink-2">
               Nothing is scheduled on-chain and nothing sells by itself: each day you sign that day&apos;s tranche, sized from that day&apos;s 24h volume. The reminders link back to this plan and to
               a Blink whose &quot;Sell today&apos;s tranche&quot; button does the same from any Blink-enabled wallet.
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
               <button type="button" onClick={downloadReminders} className="h-9 rounded-[3px] border border-rule-2 px-3 text-sm hover:border-ink-3">
-                Add {Math.min(g.tranches - 1, MAX_PLAN_REMINDERS)} daily reminders to my calendar (.ics)
+                Add {counted(Math.min(g.tranches - 1, MAX_PLAN_REMINDERS), "daily reminder")} to my calendar (.ics)
               </button>
               <button type="button" onClick={copyBlink} className="h-9 rounded-[3px] border border-rule-2 px-3 text-sm hover:border-ink-3">
                 {copied ? "Blink link copied" : "Copy the tranche Blink"}

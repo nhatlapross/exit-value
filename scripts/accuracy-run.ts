@@ -25,7 +25,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { BASE_ASSET_MINTS, exitPools, isActivePool, parseNum, tradeLookupPools } from "../lib/engine/exit";
+import { BASE_ASSET_MINTS, DEEP_TOKENS, exitPools, isActivePool, parseNum, tradeLookupPools } from "../lib/engine/exit";
 import type { AccuracyDataset, LadderStep, LightInput, Sample, TradeHistory } from "../lib/engine/accuracy";
 import { needsParts, PART_BELOW, PART_FRACTIONS, partAmount } from "../lib/engine/partial";
 import { fitTrades, type PoolTrade, type TradeFit } from "../lib/engine/trades";
@@ -46,6 +46,17 @@ const TRENDING_PAGES = Number(process.env.TRENDING_PAGES ?? 10);
  */
 const WALLETS_FROM = (process.env.WALLETS_FROM ?? "").split(",").filter(Boolean);
 
+/** Known protocol/pool-authority/incinerator accounts that are not real user wallets. */
+const EXCLUDED_ACCOUNTS = new Set([
+  "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh", // Raydium LaunchLab pool authority
+  "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC", // Meteora DAMM v2 pool authority
+  "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1", // Raydium AMM v4 authority
+  "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL", // Raydium CPMM vault authority
+  "FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM", // Meteora DBC pool authority
+  "1nc1nerator11111111111111111111111111111111", // Solana incinerator
+  "11111111111111111111111111111111", // System Program
+]);
+
 /** Sampling rules, fixed before the run and written into the dataset. */
 const RULES = {
   trendingPages: TRENDING_PAGES,
@@ -54,8 +65,9 @@ const RULES = {
   holdersPerToken: Number(process.env.HOLDERS_PER_TOKEN ?? 4),
   minWalletPaperUsd: 200,
   minPositionPaperUsd: 10,
-  /** Largest positions among the wallet's 20 largest tokens, and among the rest. */
-  top20PerWallet: 6,
+  /** Largest positions among the wallet's DEEP_TOKENS (40) largest tokens, and among the rest (level-1 estimated). */
+  deepTokens: DEEP_TOKENS,
+  topDeepPerWallet: 6,
   restPerWallet: 4,
   maxPositionsPerMint: 2,
 };
@@ -194,7 +206,8 @@ async function sampleWallets(skip: Set<string>): Promise<string[]> {
       // parameter was not sent, so rounds that asked for more than nine holders per token still stopped at rank 10.
       const h = await cg<Holders>(`/onchain/networks/solana/tokens/${mint}/top_holders?holders=${Math.min(40, 1 + RULES.holdersPerToken)}`);
       // Rank 1 is usually the pool or bonding curve itself, so start from rank 2.
-      for (const x of h.data.attributes.holders.slice(1, 1 + RULES.holdersPerToken)) if (!wallets.includes(x.address) && !skip.has(x.address)) wallets.push(x.address);
+      for (const x of h.data.attributes.holders.slice(1, 1 + RULES.holdersPerToken))
+        if (!wallets.includes(x.address) && !skip.has(x.address) && !EXCLUDED_ACCOUNTS.has(x.address)) wallets.push(x.address);
     } catch (e) {
       console.error(String(e));
     }
@@ -399,16 +412,18 @@ async function tokenInfo(mint: string): Promise<Sample["info"]> {
 
 async function main() {
   const startedAt = new Date().toISOString();
-  const skipWallets = new Set<string>();
+  // Wallets of the earlier samples (what the dataset reports as excluded), plus program accounts never sampled
+  const seenWallets = new Set<string>();
   const skipMints = new Set<string>();
   for (const f of EXCLUDE_FILES) {
     if (!existsSync(f)) throw new Error(`exclude file not found: ${f}`);
     const d = JSON.parse(readFileSync(f, "utf8")) as { wallets?: string[]; observations?: { mint: string }[] };
-    for (const w of d.wallets ?? []) skipWallets.add(w);
+    for (const w of d.wallets ?? []) seenWallets.add(w);
     for (const o of d.observations ?? []) skipMints.add(o.mint);
   }
+  const skipWallets = new Set<string>([...EXCLUDED_ACCOUNTS, ...seenWallets]);
 
-  const reused = [...new Set(WALLETS_FROM.flatMap((f) => (JSON.parse(readFileSync(f, "utf8")) as { wallets: string[] }).wallets))];
+  const reused = [...new Set(WALLETS_FROM.flatMap((f) => (JSON.parse(readFileSync(f, "utf8")) as { wallets: string[] }).wallets))].filter((w) => !EXCLUDED_ACCOUNTS.has(w));
   const candidates = WALLETS_FROM.length ? reused : await sampleWallets(skipWallets);
   const observations: Sample[] = [];
   const perMint = new Map<string, number>();
@@ -425,11 +440,11 @@ async function main() {
       sampling: {
         description:
           (WALLETS_FROM.length ? `Development sample: the wallets of ${WALLETS_FROM.join(" and ")}, measured again. Those wallets were sampled as follows. ` : "") +
-          `Wallets are top holders (ranks 2 to ${RULES.holdersPerToken + 1}) of the base tokens of CoinGecko's 24h trending Solana pools with $5k to $1M in reserves. In each wallet, the largest priced positions worth at least $10 with some reported liquidity are taken: up to 6 among the wallet's 20 largest tokens and up to 4 among the rest, at most 2 positions per token across the run. Positions are chosen before their quote is requested.`,
+          `Wallets are top holders (ranks 2 to ${RULES.holdersPerToken + 1}) of the base tokens of CoinGecko's 24h trending Solana pools with $5k to $1M in reserves (excluding known program/LP/pool-authority/incinerator accounts). In each wallet, the largest priced positions worth at least $10 with some reported liquidity are taken: up to ${RULES.topDeepPerWallet} among the wallet's ${DEEP_TOKENS} largest tokens and up to ${RULES.restPerWallet} among the rest, at most ${RULES.maxPositionsPerMint} positions per token across the run. Positions are chosen before their quote is requested.`,
         rules: RULES,
         walletsScanned: scanned,
         walletsBelowMinimum: skippedSmall,
-        excluded: EXCLUDE_FILES.length ? { files: EXCLUDE_FILES, wallets: skipWallets.size, tokens: skipMints.size } : null,
+        excluded: EXCLUDE_FILES.length ? { files: EXCLUDE_FILES, wallets: seenWallets.size, tokens: skipMints.size } : null,
       },
       sources: {
         inputs:
@@ -463,16 +478,17 @@ async function main() {
 
     // Same ranking as the app: priced, non-base Solana tokens by value. Rank 1 is the largest.
     const ranked = bal.data.attributes.balances
-      .filter((b) => b.network === "solana" && parseNum(b.price_usd) && parseNum(b.value_usd) && !BASE_ASSET_MINTS.has(b.address))
+      .filter((b) => b.network === "solana" && (parseNum(b.price_usd)?.gt(0) ?? false) && (parseNum(b.value_usd)?.gt(0) ?? false) && !BASE_ASSET_MINTS.has(b.address))
       .sort((a, b) => Number(b.value_usd) - Number(a.value_usd))
       .map((b, i) => ({ b, rank: i + 1 }));
     // Pick positions before any quote is known.
     const eligible = ranked.filter(
       ({ b }) => Number(b.value_usd) >= RULES.minPositionPaperUsd && (parseNum(b.total_reserve_in_usd)?.gt(0) ?? false) && !skipMints.has(b.address),
     );
-    const picked = [...eligible.filter((x) => x.rank <= 20).slice(0, RULES.top20PerWallet), ...eligible.filter((x) => x.rank > 20).slice(0, RULES.restPerWallet)].filter(
-      ({ b }) => (perMint.get(b.address) ?? 0) < RULES.maxPositionsPerMint,
-    );
+    const picked = [
+      ...eligible.filter((x) => x.rank <= DEEP_TOKENS).slice(0, RULES.topDeepPerWallet),
+      ...eligible.filter((x) => x.rank > DEEP_TOKENS).slice(0, RULES.restPerWallet),
+    ].filter(({ b }) => (perMint.get(b.address) ?? 0) < RULES.maxPositionsPerMint);
     if (picked.length === 0) continue;
     walletsUsed.push(wallet);
 

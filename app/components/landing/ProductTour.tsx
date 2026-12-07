@@ -4,7 +4,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { shortAddress } from "@/lib/address";
-import { useReducedMotion } from "./motion";
+import { useReducedMotion, useScrollProgress } from "./motion";
 
 export interface TourScreens {
   report: StaticImageData;
@@ -22,18 +22,18 @@ export interface TourFocus {
 const STEPS = [
   {
     title: "The receipt",
-    body: "Paper value next to exit value for the whole wallet and for each of up to 200 holdings, sorted by dollars lost. Every line names its source: a live quote, the token's pools, or the wallet endpoint.",
-    tag: "Paper value, struck. Exit value, what the pools pay.",
+    body: "Paper vs. exit value across up to 200 tokens, sorted by dollars lost.",
+    tag: "Paper value vs. exit value",
   },
   {
     title: "The warnings",
-    body: "Flags a wallet never shows: liquidity pulled this week, a pool nobody traded in for a day, a token that can be frozen, a balance too large for any single order.",
-    tag: "What the wallet does not tell you",
+    body: "Hidden risks: pulled liquidity, dead pools, freeze authority, oversized bags.",
+    tag: "Flags wallets hide",
   },
   {
     title: "The exit",
-    body: "Connect the wallet to compare selling now with selling over days, see the minimum USDC before signing, and sign the first sale yourself. The other days come as calendar reminders and a Blink.",
-    tag: "Sell now, or a little each day",
+    body: "Compare instant vs. multi-day exits, sign in your wallet, export reminders.",
+    tag: "Sell now or over days",
   },
 ];
 
@@ -51,9 +51,9 @@ type Rect = [number, number, number, number];
 type Shot = { tx: number; ty: number; s: number; box: Rect };
 
 /** The zoom that brings a box (shares of the screen) to the middle, filling most of it, without showing past the screen's edges. */
-function shotFor(box: Rect): Shot {
+function shotFor(box: Rect, maxScale = 2.8): Shot {
   const [x, y, w, h] = box;
-  const s = clamp(Math.min(0.84 / w, 0.74 / h), 1, 2.8);
+  const s = clamp(Math.min(0.84 / w, 0.74 / h), 1, maxScale);
   return { s, tx: clamp(0.5 - s * (x + w / 2), 1 - s, 0), ty: clamp(0.52 - s * (y + h / 2), 1 - s, 0), box };
 }
 
@@ -83,46 +83,32 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
   const planPlace = { x: (1 - planW) / 2, y: (1 - PLAN_H) / 2, w: planW, h: PLAN_H };
   const shots = [
     shotFor(onScreen(focus.report, fill(screens.report), [0.08, 0.17, 0.84, 0.2])),
-    shotFor(onScreen(focus.flags, fill(screens.flags), [0.6, 0.1, 0.3, 0.8])),
+    // Cap flags zoom at 1.6x so the left edge lands cleanly before the HAIRCUT column instead of clipping it.
+    shotFor(onScreen(focus.flags, fill(screens.flags), [0.6, 0.1, 0.3, 0.8]), 1.6),
     shotFor(onScreen(focus.plan, planPlace, [planPlace.x, 0.1, planPlace.w, 0.35])),
   ];
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduced) {
-      layers.current.forEach((l) => l?.style.setProperty("--z", "1"));
-      return;
-    }
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const vh = window.innerHeight;
+  useScrollProgress(
+    ref,
+    (q, { enter }) => {
       // The screen tilts up while the section comes up; the steps follow the pinned scroll after.
-      const enter = clamp(1 - r.top / vh, 0, 1);
-      frame.current?.style.setProperty("--tilt", String((1 - enter) ** 2));
-      const q = r.height > vh ? clamp(-r.top / (r.height - vh), 0, 1) : 0;
+      frame.current?.style.setProperty("--tilt", ((1 - enter) ** 2).toFixed(4));
       const next = q >= AT[2] ? 2 : q >= AT[1] ? 1 : 0;
       layers.current.forEach((l, i) => {
         // Each step opens wide, then pushes in; steps already passed stay close, later ones wide.
         const local = clamp((q - AT[i]) / (AT[i + 1] - AT[i]), 0, 1);
-        const z = i < next ? 1 : i > next ? 0 : smooth(clamp((local - 0.12) / 0.45, 0, 1));
+        const z = i < next ? 1 : i > next ? 0 : smooth(clamp((local - 0.05) / 0.65, 0, 1));
         l?.style.setProperty("--z", z.toFixed(4));
       });
       setStep((before) => (before === next ? before : next));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    },
+    { enabled: !reduced },
+  );
+
+  useEffect(() => {
+    if (!reduced) return;
+    frame.current?.style.setProperty("--tilt", "0");
+    layers.current.forEach((l) => l?.style.setProperty("--z", "1"));
   }, [reduced]);
 
   /** Picking a step scrolls to where its close-up is (or, with reduced motion, just shows it). */
@@ -133,19 +119,34 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
       return;
     }
     const top = el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * (AT[i] + (AT[i + 1] - AT[i]) * 0.62), behavior: "smooth" });
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * (AT[i] + (AT[i + 1] - AT[i]) * 0.78), behavior: "smooth" });
   };
 
   const vars = (shot: Shot) =>
-    ({ "--s": shot.s, "--tx": shot.tx, "--ty": shot.ty, "--bx": shot.box[0], "--by": shot.box[1], "--bw": shot.box[2], "--bh": shot.box[3] }) as CSSProperties;
+    ({
+      "--s": shot.s,
+      "--tx": shot.tx,
+      "--ty": shot.ty,
+      "--bx": shot.box[0],
+      "--by": shot.box[1],
+      "--bw": shot.box[2],
+      "--bh": shot.box[3],
+      "--x1": `${shot.box[0] * 100}%`,
+      "--y1": `${shot.box[1] * 100}%`,
+      "--x2": `${(shot.box[0] + shot.box[2]) * 100}%`,
+      "--y2": `${(shot.box[1] + shot.box[3]) * 100}%`,
+    }) as CSSProperties;
   const mark = (i: number) => (
-    <div className="tour-mark" aria-hidden="true">
-      <span className="tour-tag label">{STEPS[i].tag}</span>
-    </div>
+    <>
+      <div className="tour-scrim" aria-hidden="true" />
+      <div className="tour-mark" data-align={shots[i].box[0] > 0.5 ? "right" : undefined} aria-hidden="true">
+        <span className="tour-tag label">{STEPS[i].tag}</span>
+      </div>
+    </>
   );
 
   return (
-    <section ref={ref} aria-label="What a report holds" className="relative" style={{ height: reduced ? undefined : "360vh" }}>
+    <section ref={ref} aria-label="What a report holds" className="relative" style={{ height: reduced ? undefined : "230svh" }}>
       <div className={`${reduced ? "py-20 sm:py-28" : "sticky top-0 h-svh"} flex items-center overflow-hidden`}>
         <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-5 sm:px-8 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-12">
           <div>
@@ -159,7 +160,7 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
                     type="button"
                     onClick={() => go(i)}
                     aria-current={i === step ? "step" : undefined}
-                    className="block w-full border-l-2 py-1 pl-4 text-left transition-[opacity,border-color] duration-500"
+                    className="block w-full border-l-2 py-1 pl-4 text-left transition-[opacity,border-color] duration-300"
                     style={{ opacity: i === step ? 1 : 0.4, borderColor: i === step ? "var(--color-loss)" : "var(--color-rule-2)" }}
                   >
                     <span className="label text-ink-3">0{i + 1}</span>
@@ -183,18 +184,18 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
                 <div ref={(el) => void (layers.current[0] = el)} className="tour-layer" data-on={step === 0 || undefined} style={vars(shots[0])}>
                   <div className="tour-zoom">
                     <Image src={screens.report} alt="The top of the report: paper value struck through, exit value, the haircut, and where the exit value comes from" placeholder="blur" sizes="(min-width: 1024px) 1400px, 200vw" className="h-auto w-full" />
+                    {mark(0)}
                   </div>
-                  {mark(0)}
                 </div>
                 <div ref={(el) => void (layers.current[1] = el)} className="tour-layer" data-on={step === 1 || undefined} style={vars(shots[1])}>
                   <div className="tour-zoom">
                     <Image src={screens.flags} alt="The token table: each holding's paper value, exit value, haircut, source, days to exit and flags" sizes="(min-width: 1024px) 1400px, 200vw" className="h-auto w-full" />
+                    {mark(1)}
                   </div>
-                  {mark(1)}
                 </div>
                 <div ref={(el) => void (layers.current[2] = el)} className="tour-layer" data-on={step === 2 || undefined} style={vars(shots[2])}>
                   <div className="tour-zoom">
-                    <Image src={screens.flags} alt="" sizes="(min-width: 1024px) 760px, 100vw" className="h-auto w-full opacity-60 blur-[1px]" />
+                    <Image src={screens.flags} alt="" sizes="(min-width: 1024px) 760px, 100vw" className="h-auto w-full opacity-50" />
                     <div className="absolute inset-0 bg-ink/50" />
                     <Image
                       src={screens.plan}
@@ -203,15 +204,15 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
                       className="absolute border border-ink shadow-[0_20px_40px_-12px_rgb(23_20_15/0.7)]"
                       style={{ left: `${planPlace.x * 100}%`, top: `${planPlace.y * 100}%`, width: `${planPlace.w * 100}%`, height: `${planPlace.h * 100}%` }}
                     />
+                    {mark(2)}
                   </div>
-                  {mark(2)}
                 </div>
               </div>
             </div>
             <figcaption className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-ink-3">
-              <span>Screens from the live report of the sample wallet.</span>
+              <span>Live sample wallet report.</span>
               <Link href={`/w/${wallet}`} className="text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink hover:decoration-loss">
-                Open it
+                Open report →
               </Link>
             </figcaption>
           </figure>

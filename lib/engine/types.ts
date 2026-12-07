@@ -17,6 +17,8 @@ export type FlagCode =
   | "part_sale"
   | "quote_above_paper"
   | "freezable"
+  | "mintable"
+  | "price_collapse"
   | "low_confidence"
   | "slow_exit"
   | "new_pool"

@@ -32,9 +32,9 @@ describe("3D receipt layout", () => {
   });
 
   it("counts down to the exit value once every line has printed and settled", () => {
-    expect(printedAt(layout, 0.72)).toBe(1);
+    expect(printedAt(layout, 0.8)).toBe(1);
     expect(totalsAt(layout, 1)).toBe(1);
-    expect(running(0.72)).toBeCloseTo(sample.totals.exitValue, 6);
+    expect(running(0.8)).toBeCloseTo(sample.totals.exitValue, 6);
     expect(stampAt(1)).toBe(1);
   });
 

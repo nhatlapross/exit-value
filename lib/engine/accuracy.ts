@@ -7,7 +7,7 @@
  * estimate. `replay` runs a model version over those inputs, so two versions can be compared on
  * exactly the same positions.
  */
-import { CONCENTRATED_DEXES, mainPool, parseNum, quietDaysFrom, totalPoolReserve, totalPoolVolume } from "./exit";
+import { CONCENTRATED_DEXES, exitPools, mainPool, parseNum, quietDaysFrom, totalPoolReserve, totalPoolVolume } from "./exit";
 import { bestOrder, type PartQuote } from "./partial";
 import type { PoolInput, TokenExit, TokenInput } from "./types";
 
@@ -241,11 +241,12 @@ export function inputOf(s: Sample, model: ModelSpec): TokenInput {
 
 export function replay(samples: Sample[], model: ModelSpec): Observation[] {
   return samples.map((s) => {
-    const known = s.pools !== null && s.pools.length > 0;
+    const usable = s.pools !== null ? exitPools(s.pools, s.mint) : null;
+    const known = usable !== null && usable.length > 0;
     const exit = model.evaluate(inputOf(s, model));
-    const poolReserve = known ? totalPoolReserve(s.pools!) : null;
+    const poolReserve = known ? totalPoolReserve(usable!) : null;
     const reserve = poolReserve ?? parseNum(s.totalReserveUsd);
-    const main = known ? mainPool(s.pools!) : null;
+    const main = known ? mainPool(usable!) : null;
     const best = bestSale(s);
     return {
       wallet: s.wallet,
@@ -257,8 +258,8 @@ export function replay(samples: Sample[], model: ModelSpec): Observation[] {
       refDepthUsd: reserve && reserve.gt(0) ? reserve.div(2).toNumber() : null,
       mainPoolDex: main?.dex ?? null,
       concentrated: !!main && CONCENTRATED_DEXES.has(main.dex),
-      trades24h: known ? s.pools!.reduce((n, p) => n + (p.transactions24h || 0), 0) : null,
-      volume24hUsd: known ? totalPoolVolume(s.pools!) : null,
+      trades24h: known ? usable!.reduce((n, p) => n + (p.transactions24h || 0), 0) : null,
+      volume24hUsd: known ? totalPoolVolume(usable!) : null,
       status: s.status,
       quoteUsd: s.quoteUsd,
       route: s.route,

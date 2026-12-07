@@ -10,6 +10,9 @@ export const LIQUIDITY_EVENT_DEXES = new Set(["pumpswap", "meteora-damm-v2"]);
 export const SLOW_EXIT_DAYS = 7;
 export const NEW_POOL_DAYS = 7;
 export const REMOVAL_WINDOW_DAYS = 7;
+/** 24h price change thresholds (percent, negative = drop) for emitting a price_collapse flag. */
+export const PRICE_DROP_WARN_PCT = -30;
+export const PRICE_DROP_DANGER_PCT = -50;
 
 export interface LiquidityEvent {
   poolAddress: string;
@@ -32,6 +35,8 @@ export interface RiskInput {
   pools: PoolInput[];
   poolEvents: PoolEvents[];
   freezeAuthority: string | null | undefined;
+  mintAuthority?: string | null;
+  h24PriceChange?: number | null;
   now: Date;
   participation?: number;
 }
@@ -133,6 +138,27 @@ export function computeRisk(input: RiskInput): RiskSummary {
       severity: "warn",
       detail: "The mint has a freeze authority that can freeze holders' token accounts. The exit value is not changed.",
       evidence: [{ label: "Freeze authority", value: input.freezeAuthority, href: solscanAccount(input.freezeAuthority) }],
+    });
+  }
+
+  if (input.mintAuthority) {
+    flags.push({
+      code: "mintable",
+      label: "Mintable",
+      severity: "warn",
+      detail: "The mint has an active mint authority that can mint additional supply and dilute holders. The exit value is not changed.",
+      evidence: [{ label: "Mint authority", value: input.mintAuthority, href: solscanAccount(input.mintAuthority) }],
+    });
+  }
+
+  if (typeof input.h24PriceChange === "number" && Number.isFinite(input.h24PriceChange) && input.h24PriceChange <= PRICE_DROP_WARN_PCT) {
+    const severe = input.h24PriceChange <= PRICE_DROP_DANGER_PCT;
+    flags.push({
+      code: "price_collapse",
+      label: severe ? "Price crash" : "Sharp 24h drop",
+      severity: severe ? "danger" : "warn",
+      detail: `Token price fell ${Math.abs(input.h24PriceChange).toFixed(1)}% over the last 24 hours.`,
+      evidence: [{ label: "24h price change", value: `${input.h24PriceChange.toFixed(1)}%` }],
     });
   }
 

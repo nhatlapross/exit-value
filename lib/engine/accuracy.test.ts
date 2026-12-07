@@ -297,4 +297,41 @@ describe("replay", () => {
     // The full-balance view still calls both no-route positions unsellable.
     expect(s.unsellable.n).toBe(2);
   });
+
+  it("excludes spent pump.fun curves from replay metadata (mainPoolDex, refDepthUsd, trades24h, volume24hUsd)", () => {
+    const SOL = "So11111111111111111111111111111111111111112";
+    const spentOwnCurve = pool({
+      address: "CURVE",
+      dex: "pump-fun",
+      reserveUsd: "500000",
+      volume24hUsd: "0",
+      transactions24h: 0,
+      baseToken: "M1",
+      quoteToken: SOL,
+    });
+    const foreignCurve = pool({
+      address: "FOREIGN",
+      dex: "pump-fun",
+      reserveUsd: "200000",
+      volume24hUsd: "99999",
+      transactions24h: 400,
+      baseToken: "OTHER",
+      quoteToken: "M1",
+    });
+    const migrated = pool({
+      address: "SWAP",
+      dex: "pumpswap",
+      reserveUsd: "20000",
+      volume24hUsd: "4500",
+      transactions24h: 25,
+      baseToken: "M1",
+      quoteToken: SOL,
+    });
+    const [o] = replay([sample({ mint: "M1", pools: [spentOwnCurve, foreignCurve, migrated] })], MODEL_V4);
+    expect(o.mainPoolDex).toBe("pumpswap");
+    expect(o.concentrated).toBe(false);
+    expect(o.refDepthUsd).toBe(10000);
+    expect(o.trades24h).toBe(25);
+    expect(o.volume24hUsd).toBe(4500);
+  });
 });

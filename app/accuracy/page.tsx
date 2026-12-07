@@ -46,6 +46,7 @@ import type { PoolInput, TokenInput } from "@/lib/engine/types";
 import { errorPct, pct, usd, utc } from "@/lib/format";
 import { ErrorHistogram } from "../components/ErrorHistogram";
 import { Attribution, Card, Wordmark } from "../components/ui";
+import { WalletInput } from "../components/WalletInput";
 
 const validation = rawValidation as unknown as AccuracyDataset;
 /** The validation sample of the eighth round: out-of-sample for v9, looked at once before v10 was frozen. */
@@ -253,12 +254,13 @@ function VersionTable({ versions }: { versions: { label: string; s: AccuracySumm
     { label: "Within 20% of the quote", cell: (s) => pct(s.within20, 0) },
     { label: "Error not exceeded by 9 in 10 positions", cell: (s) => (s.p90Abs === null ? "—" : pct(s.p90Abs)) },
   ];
+  const stickyCol = "sticky left-0 z-10 min-w-[210px] max-w-[300px] bg-sheet shadow-[1px_0_0_var(--color-rule)]";
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1320px] text-[13px]">
         <thead>
           <tr className="whitespace-nowrap border-y border-rule text-left text-[11px] uppercase tracking-wider text-ink-3">
-            <th className="px-5 py-2 font-medium">{current.quoted} quoted positions</th>
+            <th className={`${stickyCol} px-5 py-2 font-medium`}>{current.quoted} quoted positions</th>
             {cols.map((c) => (
               <th key={c.label} className="px-3 py-2 text-right font-medium last:pr-5">
                 {c.label}
@@ -269,7 +271,7 @@ function VersionTable({ versions }: { versions: { label: string; s: AccuracySumm
         <tbody>
           {rows.map((r) => (
             <tr key={r.label} className="border-b border-rule">
-              <td className="px-5 py-2.5 text-ink">{r.label}</td>
+              <td className={`${stickyCol} px-5 py-2.5 text-ink`}>{r.label}</td>
               {cols.map((c) => (
                 <td key={c.label} className={cell(!!c.strong)}>
                   {r.cell(c.s)}
@@ -278,7 +280,7 @@ function VersionTable({ versions }: { versions: { label: string; s: AccuracySumm
             </tr>
           ))}
           <tr className="border-b border-rule">
-            <td className="px-5 py-2.5 text-ink">
+            <td className={`${stickyCol} px-5 py-2.5 text-ink`}>
               Quoted positions the model declined to value
               <span className="block text-xs text-ink-3">Counted as $0 because their pools had gone quiet. They are included in every row above, at an error of −100%.</span>
             </td>
@@ -291,7 +293,7 @@ function VersionTable({ versions }: { versions: { label: string; s: AccuracySumm
             ))}
           </tr>
           <tr className="border-b border-rule">
-            <td className="px-5 py-2.5 text-ink">Median error on the positions it did value</td>
+            <td className={`${stickyCol} px-5 py-2.5 text-ink`}>Median error on the positions it did value</td>
             <td className={cell(false)}>—</td>
             {newestFirst.map((v, i) => (
               <td key={v.label} className={cell(i === 0)}>
@@ -300,9 +302,9 @@ function VersionTable({ versions }: { versions: { label: string; s: AccuracySumm
             ))}
           </tr>
           <tr className="border-b border-rule">
-            <td className="px-5 py-2.5 text-ink">
+            <td className={`${stickyCol} px-5 py-2.5 text-ink`}>
               Value given to the {current.unsellable.n} positions with no route for the full balance
-              <span className="block text-xs text-ink-3">Some of these sold in part: see the best single order below.</span>
+              <span className="block text-xs text-ink-3">Some of these sold in part: see the best single order above.</span>
             </td>
             <td className={cell(false)}>{money(current.unsellable.paperUsd)}</td>
             {newestFirst.map((v, i) => (
@@ -328,12 +330,13 @@ function BestOrderTable({ versions }: { versions: { label: string; s: AccuracySu
     { label: `Positions whose parts were quoted (${b.partsModel.n})`, note: "Against the best single order.", paper: b.partsPaper, pick: (x) => x.best.partsModel },
     { label: `The same positions against the full-balance quote (${b.partsModelVsFull.n})`, note: "Those with no route for the full balance drop out.", paper: null, pick: (x) => x.best.partsModelVsFull },
   ];
+  const stickyCol = "sticky left-0 z-10 min-w-[210px] max-w-[300px] bg-sheet shadow-[1px_0_0_var(--color-rule)]";
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1320px] text-[13px]">
         <thead>
           <tr className="whitespace-nowrap border-y border-rule text-left text-[11px] uppercase tracking-wider text-ink-3">
-            <th className="px-5 py-2 font-medium">Median error</th>
+            <th className={`${stickyCol} px-5 py-2 font-medium`}>Median error</th>
             <th className="px-3 py-2 text-right font-medium">Paper value</th>
             {newestFirst.map((v) => (
               <th key={v.label} className="px-3 py-2 text-right font-medium last:pr-5">
@@ -345,7 +348,7 @@ function BestOrderTable({ versions }: { versions: { label: string; s: AccuracySu
         <tbody>
           {rows.map((r) => (
             <tr key={r.label} className="border-b border-rule">
-              <td className="px-5 py-2.5 text-ink">
+              <td className={`${stickyCol} px-5 py-2.5 text-ink`}>
                 {r.label}
                 {r.note && <span className="block text-xs text-ink-3">{r.note}</span>}
               </td>
@@ -358,7 +361,7 @@ function BestOrderTable({ versions }: { versions: { label: string; s: AccuracySu
             </tr>
           ))}
           <tr className="border-b border-rule">
-            <td className="px-5 py-2.5 text-ink">
+            <td className={`${stickyCol} px-5 py-2.5 text-ink`}>
               Value given to the {b.unsellable.n} positions nothing could be sold of
               <span className="block text-xs text-ink-3">No route for the full balance or for any part of it, so the right answer is $0.</span>
             </td>
@@ -568,10 +571,15 @@ export default function AccuracyPage() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-rule">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" aria-label="Exit Value, home">
-            <Wordmark />
-          </Link>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link href="/" aria-label="Exit Value, home" className="shrink-0">
+              <Wordmark />
+            </Link>
+            <Link href="/" className="label whitespace-nowrap text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink hover:decoration-loss">
+              ← Check a wallet
+            </Link>
+          </div>
           <Attribution />
         </div>
       </header>
@@ -587,24 +595,190 @@ export default function AccuracyPage() {
           Measured {utc(validation.startedAt)} to {utc(validation.finishedAt).slice(11)}. A snapshot: every wallet report also shows its own live comparison.
         </p>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label="Positions quoted" value={String(s.quoted)} note={`of ${s.positions} sampled, across ${s.tokens} tokens. ${s.noRoute} had no route, ${s.failed} failed to quote.`} />
-          <Tile label="Estimate, median error" value={med(s.model)} note="Median of |estimate − quote| ÷ quote. The nine earlier models, on the same positions, are in the table below." />
-          <Tile label="Paper value, median error" value={med(s.paper)} note="The same measure for price × balance, the number wallets show." />
-          <Tile label="Estimate within 10% of the quote" value={pct(s.model.within10, 0)} note={`${pct(s.model.within20, 0)} within 20%. Paper value: ${pct(s.paper.within10, 0)} within 10%.`} />
-        </div>
+        <nav aria-label="On this page" className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-rule py-2.5 text-xs">
+          <span className="label text-ink-3">Jump to</span>
+          {[
+            ["#summary", "Summary"],
+            ["#breakdowns", "Breakdowns"],
+            ["#misses", "Largest misses"],
+            ["#history", "Model history"],
+            ["#method", "Method"],
+          ].map(([href, label]) => (
+            <a key={href} href={href} className="font-mono text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink hover:decoration-loss">
+              {label}
+            </a>
+          ))}
+        </nav>
 
-        <Card className="mt-6 p-5">
-          <h2 className="font-display text-2xl leading-tight">Error distribution</h2>
-          <p className="mt-0.5 text-xs text-ink-3">
-            Number of positions by signed error, (number − quote) ÷ quote. Right of centre, the number promised more than the sale would pay.
-          </p>
-          <div className="mt-4">
-            <ErrorHistogram bins={s.histogram} total={s.quoted} />
+        <section id="summary" className="scroll-mt-6">
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile label="Positions quoted" value={String(s.quoted)} note={`of ${s.positions} sampled, across ${s.tokens} tokens. ${s.noRoute} had no route, ${s.failed} failed to quote.`} />
+            <Tile label="Estimate, median error" value={med(s.model)} note="Median of |estimate − quote| ÷ quote on full-balance quotes. Earlier models are in the history table below." />
+            <Tile label="Paper value, median error" value={med(s.paper)} note="The same measure for price × balance, the number wallets show." />
+            <Tile label="Estimate within 10% of the quote" value={pct(s.model.within10, 0)} note={`${pct(s.model.within20, 0)} within 20%. Paper value: ${pct(s.paper.within10, 0)} within 10%.`} />
           </div>
-        </Card>
 
-        <Card className="mt-6 overflow-hidden">
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-[3px] border border-rule bg-sheet-2/40 px-4 py-3 text-xs leading-relaxed text-ink-2">
+              <p className="label text-ink-3">Best single order</p>
+              <p className="mt-1">
+                <span className="tabular font-semibold text-ink">{med(s.best.model)}</span> median error across {s.best.sellable} sellable positions (paper{" "}
+                <span className="tabular text-ink">{med(s.best.paper)}</span>), counting partial exits when a full-balance order has no route or drains the pool.
+              </p>
+            </div>
+            {own.n > 0 && (
+              <div className="rounded-[3px] border border-rule bg-sheet-2/40 px-4 py-3 text-xs leading-relaxed text-ink-2">
+                <p className="label text-ink-3">Excluding pool authority ({shortAddress(LAUNCH_AUTHORITY)})</p>
+                <p className="mt-1">
+                  <span className="tabular font-semibold text-ink">{med2(sOthers.model)}</span> median error,{" "}
+                  <span className="tabular font-semibold text-ink">{pct(sOthers.model.within10, 1)}</span> within 10% ({sOthers.quoted} quoted). That address is Raydium
+                  LaunchLab&apos;s pool vault ({own.n} positions), kept in all headline figures for pre-registered integrity.
+                </p>
+              </div>
+            )}
+            <div className="rounded-[3px] border border-rule bg-sheet-2/40 px-4 py-3 text-xs leading-relaxed text-ink-2">
+              <p className="label text-ink-3">Signed bias &amp; Jupiter fee offset</p>
+              <p className="mt-1">
+                <span className="tabular font-semibold text-ink">{signed(s.model.medianSigned)}</span> median signed error. Live Jupiter quotes deduct Jupiter&apos;s ~10 bps
+                (0.10%) platform fee and SOL→USDC hop fee, which the CoinGecko-only model does not deduct.
+              </p>
+            </div>
+          </div>
+
+          <Card className="mt-6 p-5">
+            <h2 className="font-display text-2xl leading-tight">Error distribution</h2>
+            <p className="mt-0.5 text-xs text-ink-3">
+              Number of positions by signed error, (number − quote) ÷ quote. Right of centre, the number promised more than the sale would pay. Positions the model declined to value ($0) sit at −100% and are separated in red.
+            </p>
+            <div className="mt-4">
+              <ErrorHistogram bins={s.histogram} total={s.quoted} quotedAtZero={s.quotedAtZero} quotedAtZeroUsd={s.quotedAtZeroUsd} />
+            </div>
+          </Card>
+        </section>
+
+        <section id="breakdowns" className="mt-6 grid scroll-mt-6 gap-6">
+          <Card className="overflow-hidden">
+            <div className="px-5 pt-5">
+              <h2 className="font-display text-2xl leading-tight">By position size against pool depth</h2>
+              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
+                Size is paper value ÷ half the reserves the token&apos;s pools report. A small position barely moves the pool, so paper value is already close; the estimate has to earn its place on the large ones.
+                {heavy && heavy.model.medianAbs !== null && heavy.paper.medianAbs !== null && (
+                  <>
+                    {" "}
+                    In the {heavy.n} positions in the &quot;{heavy.label.toLowerCase()}&quot; group, paper value was off by a median {pct(heavy.paper.medianAbs)} and the estimate by {pct(heavy.model.medianAbs)}.
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="mt-4">
+              <GroupTable groups={s.bySize} before={s3.bySize} first="Position size" />
+            </div>
+          </Card>
+          <Card className="overflow-hidden">
+            <div className="px-5 pt-5">
+              <h2 className="font-display text-2xl leading-tight">By pool type</h2>
+              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
+                The model is a constant-product curve. A concentrated-liquidity pool behaves like one only near its current price, so the model measures that local depth from the pool&apos;s trades; a
+                position large enough to leave the range, or a token that mostly sells through market makers instead of pools, is still outside what the model sees.
+              </p>
+            </div>
+            <div className="mt-4">
+              <GroupTable groups={s.byPoolType} before={s3.byPoolType} first="Main pool" />
+            </div>
+          </Card>
+          <Card className="overflow-hidden">
+            <div className="px-5 pt-5">
+              <h2 className="font-display text-2xl leading-tight">By trading activity</h2>
+              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
+                When no pool traded for a day, the model values the token only if its largest pool traded within {QUIET_DAYS_MAX} days (14 before v5), from balances no trade has tested
+                since, brought up to date with the market price of the pool&apos;s other token; above {usd(QUIET_UNTESTED_MAX_USD)} it counts only what the pools hold of SOL, USDC,
+                USDT and tokens with a market price. Past {QUIET_DAYS_MAX} days it counts only constant-product pools against SOL, USDC or USDT whose balance one of the
+                token&apos;s largest holders still holds, up to {usd(QUIET_UNTESTED_MAX_USD)} in all. Otherwise the token counts as $0. These remain its least reliable estimates, and
+                reports flag them and send them to Jupiter.
+              </p>
+            </div>
+            <div className="mt-4">
+              <GroupTable groups={s.byActivity} before={s3.byActivity} first="Pools" />
+            </div>
+          </Card>
+          <Card className="overflow-hidden">
+            <div className="px-5 pt-5">
+              <h2 className="font-display text-2xl leading-tight">By source of the estimate</h2>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Pool-level estimates cover a wallet&apos;s {DEEP_TOKENS} largest tokens; the rest use the reserve figure from the balances endpoint. Sampled positions are almost always among
+                the largest, so the second kind is measured separately in the model history below, by replaying every position without its pool data.
+              </p>
+            </div>
+            <div className="mt-4">
+              <GroupTable groups={s.byLevel} first="Estimate" />
+            </div>
+          </Card>
+          {s.best.partsQuoted > 0 && (
+            <Card className="overflow-hidden">
+              <div className="px-5 pt-5">
+                <h2 className="font-display text-2xl leading-tight">Against the best single order</h2>
+                <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
+                  A quote for the full balance says little when the balance is far larger than the pools: the route can end in a drained pool, or not exist, while a part of the balance sells. So
+                  whenever the full balance had no route or paid under {pct(PART_BELOW, 0)} of paper value, {PART_FRACTIONS.map((f) => pct(f, 0)).join(", ")} of the balance were quoted right after.
+                  That happened for {s.best.partsQuoted} positions. In {s.best.partBeatFull} of them a part paid as much as, or more than, the full balance; of the {s.best.noRouteAtFullSize} with
+                  no route for the full balance, {s.best.soldInPart} sold in part. The best single order is the most any one of those orders paid. The full-balance quote stays the main benchmark
+                  above, as in the earlier rounds; the app shows the best single order for such tokens and flags them &quot;Sell in parts&quot;.
+                </p>
+              </div>
+              <div className="mt-4">
+                <BestOrderTable versions={versions} />
+              </div>
+            </Card>
+          )}
+        </section>
+
+        <section id="misses" className="mt-6 scroll-mt-6">
+          <Card className="overflow-hidden">
+            <div className="px-5 pt-5">
+              <h2 className="font-display text-2xl leading-tight">Largest misses</h2>
+              <p className="mt-0.5 text-xs text-ink-3">The {misses.length} positions the model valued where its estimate was furthest from the quote.</p>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead>
+                  <tr className="whitespace-nowrap border-y border-rule text-left text-[11px] uppercase tracking-wider text-ink-3">
+                    <th className="px-5 py-2 font-medium">Token mint</th>
+                    <th className="px-3 py-2 font-medium">Main pool</th>
+                    <th className="px-3 py-2 text-right font-medium">Paper</th>
+                    <th className="px-3 py-2 text-right font-medium">Estimate</th>
+                    <th className="px-3 py-2 text-right font-medium">Live quote</th>
+                    <th className="px-3 py-2 text-right font-medium">Estimate error</th>
+                    <th className="px-5 py-2 text-right font-medium">Paper error</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {misses.map(({ o, model, paper }) => (
+                    <tr key={`${o.wallet}:${o.mint}`} className="border-b border-rule">
+                      <td className="px-5 py-2.5 font-mono text-xs">
+                        <a href={`https://solscan.io/token/${o.mint}`} target="_blank" rel="noopener noreferrer" className="text-ink-2 underline decoration-rule-2 underline-offset-2 hover:text-ink">
+                          {shortAddress(o.mint)}
+                        </a>
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-ink-2">
+                        {o.mainPoolDex ?? "—"}
+                        {o.concentrated ? " (concentrated)" : ""}
+                        {o.trades24h === 0 ? ", no trades in 24h" : ""}
+                      </td>
+                      <td className="tabular px-3 py-2.5 text-right text-ink-2">{usd(o.paperValue)}</td>
+                      <td className="tabular px-3 py-2.5 text-right text-ink-2">{usd(o.estimate)}</td>
+                      <td className="tabular px-3 py-2.5 text-right text-ink">{usd(o.quoteUsd)}</td>
+                      <td className="tabular px-3 py-2.5 text-right font-medium text-ink">{errorPct(model)}</td>
+                      <td className="tabular px-5 py-2.5 text-right text-ink-2">{errorPct(paper)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </section>
+
+        <section id="history" className="mt-6 scroll-mt-6">
+        <Card className="overflow-hidden">
           <div className="px-5 pt-5">
             <h2 className="font-display text-2xl leading-tight">Ten versions of the model, same positions</h2>
             <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
@@ -729,7 +903,12 @@ export default function AccuracyPage() {
               pool&apos;s trading days are recorded too, so that they are replayed on what they would have looked up.
             </li>
           </ul>
-          <h3 className="px-5 pt-4 font-display text-xl text-ink">What the eighth study changed (v8 to v9)</h3>
+          <details className="border-t border-rule">
+            <summary className="cursor-pointer select-none px-5 py-4 text-sm font-medium text-ink transition hover:bg-sheet-2/40">
+              Earlier model rounds (v1 → v9) — eight prior studies and validation results
+            </summary>
+            <div className="pb-2">
+          <h3 className="px-5 pt-2 font-display text-xl text-ink">What the eighth study changed (v8 to v9)</h3>
           <p className="px-5 pt-4 text-sm leading-relaxed text-ink-2">
             <b className="font-medium text-ink">The rule for v9, set before the eighth sample was collected.</b> v9 is v8 with one change: a token whose largest pool last traded more than{" "}
             {QUIET_DAYS_MAX} days before is no longer counted as $0 outright (below). So v9 would replace v8 only if, on the positions of that sample that were quiet for that long, the sum of
@@ -1056,6 +1235,8 @@ export default function AccuracyPage() {
               pools.
             </li>
           </ul>
+            </div>
+          </details>
           <div className="border-t border-rule px-5 py-3 text-xs leading-relaxed text-ink-3">
             In-sample, for comparison only: on the seven samples v9 and v10 were designed on ({d10.quoted} quoted positions) the median error is {med2(d3.model)} for v3, {med2(d9.model)} for v9
             and {med2(d10.model)} for v10, paper value {med(d10.paper)}. Two of those samples were collected before trades were recorded, so their trades were fetched afterwards and some are later
@@ -1067,129 +1248,10 @@ export default function AccuracyPage() {
             sample was then used to design the next version.
           </div>
         </Card>
+        </section>
 
-        {s.best.partsQuoted > 0 && (
-          <Card className="mt-6 overflow-hidden">
-            <div className="px-5 pt-5">
-              <h2 className="font-display text-2xl leading-tight">Against the best single order</h2>
-              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
-                A quote for the full balance says little when the balance is far larger than the pools: the route can end in a drained pool, or not exist, while a part of the balance sells. So
-                whenever the full balance had no route or paid under {pct(PART_BELOW, 0)} of paper value, {PART_FRACTIONS.map((f) => pct(f, 0)).join(", ")} of the balance were quoted right after.
-                That happened for {s.best.partsQuoted} positions. In {s.best.partBeatFull} of them a part paid as much as, or more than, the full balance; of the {s.best.noRouteAtFullSize} with
-                no route for the full balance, {s.best.soldInPart} sold in part. The best single order is the most any one of those orders paid. The full-balance quote stays the main benchmark
-                above, as in the earlier rounds; the app shows the best single order for such tokens and flags them &quot;Sell in parts&quot;.
-              </p>
-            </div>
-            <div className="mt-4">
-              <BestOrderTable versions={versions} />
-            </div>
-          </Card>
-        )}
-
-        <Card className="mt-6 overflow-hidden">
-          <div className="px-5 pt-5">
-            <h2 className="font-display text-2xl leading-tight">By position size against pool depth</h2>
-            <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
-              Size is paper value ÷ half the reserves the token&apos;s pools report. A small position barely moves the pool, so paper value is already close; the estimate has to earn its place on the large ones.
-              {heavy && heavy.model.medianAbs !== null && heavy.paper.medianAbs !== null && (
-                <>
-                  {" "}
-                  In the {heavy.n} positions in the &quot;{heavy.label.toLowerCase()}&quot; group, paper value was off by a median {pct(heavy.paper.medianAbs)} and the estimate by {pct(heavy.model.medianAbs)}.
-                </>
-              )}
-            </p>
-          </div>
-          <div className="mt-4">
-            <GroupTable groups={s.bySize} before={s3.bySize} first="Position size" />
-          </div>
-        </Card>
-
-        <div className="mt-6 grid gap-6">
-          <Card className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <h2 className="font-display text-2xl leading-tight">By pool type</h2>
-              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
-                The model is a constant-product curve. A concentrated-liquidity pool behaves like one only near its current price, so the model measures that local depth from the pool&apos;s trades; a
-                position large enough to leave the range, or a token that mostly sells through market makers instead of pools, is still outside what the model sees.
-              </p>
-            </div>
-            <div className="mt-4">
-              <GroupTable groups={s.byPoolType} before={s3.byPoolType} first="Main pool" />
-            </div>
-          </Card>
-          <Card className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <h2 className="font-display text-2xl leading-tight">By trading activity</h2>
-              <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-3">
-                When no pool traded for a day, the model values the token only if its largest pool traded within {QUIET_DAYS_MAX} days (14 before v5), from balances no trade has tested
-                since, brought up to date with the market price of the pool&apos;s other token; above {usd(QUIET_UNTESTED_MAX_USD)} it counts only what the pools hold of SOL, USDC,
-                USDT and tokens with a market price. Past {QUIET_DAYS_MAX} days it counts only constant-product pools against SOL, USDC or USDT whose balance one of the
-                token&apos;s largest holders still holds, up to {usd(QUIET_UNTESTED_MAX_USD)} in all. Otherwise the token counts as $0. These remain its least reliable estimates, and
-                reports flag them and send them to Jupiter.
-              </p>
-            </div>
-            <div className="mt-4">
-              <GroupTable groups={s.byActivity} before={s3.byActivity} first="Pools" />
-            </div>
-          </Card>
-          <Card className="overflow-hidden">
-            <div className="px-5 pt-5">
-              <h2 className="font-display text-2xl leading-tight">By source of the estimate</h2>
-              <p className="mt-0.5 text-xs text-ink-3">
-                Pool-level estimates cover a wallet&apos;s {DEEP_TOKENS} largest tokens; the rest use the reserve figure from the balances endpoint. Sampled positions are almost always among
-                the largest, so the second kind is measured separately in the list above, by replaying every position without its pool data.
-              </p>
-            </div>
-            <div className="mt-4">
-              <GroupTable groups={s.byLevel} first="Estimate" />
-            </div>
-          </Card>
-        </div>
-
-        <Card className="mt-6 overflow-hidden">
-          <div className="px-5 pt-5">
-            <h2 className="font-display text-2xl leading-tight">Largest misses</h2>
-            <p className="mt-0.5 text-xs text-ink-3">The {misses.length} positions the model valued where its estimate was furthest from the quote.</p>
-          </div>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="whitespace-nowrap border-y border-rule text-left text-[11px] uppercase tracking-wider text-ink-3">
-                  <th className="px-5 py-2 font-medium">Token mint</th>
-                  <th className="px-3 py-2 font-medium">Main pool</th>
-                  <th className="px-3 py-2 text-right font-medium">Paper</th>
-                  <th className="px-3 py-2 text-right font-medium">Estimate</th>
-                  <th className="px-3 py-2 text-right font-medium">Live quote</th>
-                  <th className="px-3 py-2 text-right font-medium">Estimate error</th>
-                  <th className="px-5 py-2 text-right font-medium">Paper error</th>
-                </tr>
-              </thead>
-              <tbody>
-                {misses.map(({ o, model, paper }) => (
-                  <tr key={`${o.wallet}:${o.mint}`} className="border-b border-rule">
-                    <td className="px-5 py-2.5 font-mono text-xs">
-                      <a href={`https://solscan.io/token/${o.mint}`} target="_blank" rel="noopener noreferrer" className="text-ink-2 underline decoration-rule-2 underline-offset-2 hover:text-ink">
-                        {shortAddress(o.mint)}
-                      </a>
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-ink-2">
-                      {o.mainPoolDex ?? "—"}
-                      {o.concentrated ? " (concentrated)" : ""}
-                      {o.trades24h === 0 ? ", no trades in 24h" : ""}
-                    </td>
-                    <td className="tabular px-3 py-2.5 text-right text-ink-2">{usd(o.paperValue)}</td>
-                    <td className="tabular px-3 py-2.5 text-right text-ink-2">{usd(o.estimate)}</td>
-                    <td className="tabular px-3 py-2.5 text-right text-ink">{usd(o.quoteUsd)}</td>
-                    <td className="tabular px-3 py-2.5 text-right font-medium text-ink">{errorPct(model)}</td>
-                    <td className="tabular px-5 py-2.5 text-right text-ink-2">{errorPct(paper)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <Card className="mt-6 p-5">
+        <section id="method" className="mt-6 scroll-mt-6">
+        <Card className="p-5">
           <h2 className="font-display text-2xl leading-tight">Method and limits</h2>
           <ul className="mt-3 max-w-4xl list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-2">
             <li>
@@ -1282,6 +1344,25 @@ export default function AccuracyPage() {
               (JSON).
             </li>
           </ul>
+        </Card>
+        </section>
+
+        <Card className="mt-6 p-5 sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-md">
+              <p className="label text-ink-3">Test it on a live wallet</p>
+              <h2 className="font-display mt-1 text-2xl leading-tight text-ink">Check a wallet&apos;s exit value</h2>
+              <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                Read-only. Every report checks its own estimates against live Jupiter quotes.{" "}
+                <Link href="/" className="text-ink-2 underline decoration-rule-2 underline-offset-2 hover:text-ink">
+                  Back to home
+                </Link>
+              </p>
+            </div>
+            <div className="w-full max-w-xl">
+              <WalletInput compact />
+            </div>
+          </div>
         </Card>
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-5 text-xs text-ink-3">

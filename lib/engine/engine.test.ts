@@ -645,6 +645,38 @@ describe("computeRisk", () => {
     expect(r.daysToExit).toBeNull();
     expect(r.flags.find((f) => f.code === "slow_exit")!.severity).toBe("danger");
   });
+  it("emits mintable flag when mintAuthority is active", () => {
+    const mintAuth = "MintAuth111111111111111111111111111111111111";
+    const r = computeRisk({
+      paperValue: 100,
+      pools: [pool({ volume24hUsd: "50000" })],
+      poolEvents: [],
+      freezeAuthority: null,
+      mintAuthority: mintAuth,
+      now,
+    });
+    const f = r.flags.find((x) => x.code === "mintable")!;
+    expect(f).toBeDefined();
+    expect(f.severity).toBe("warn");
+    expect(f.evidence[0].value).toBe(mintAuth);
+    expect(f.evidence[0].href).toBe(`https://solscan.io/account/${mintAuth}`);
+  });
+  it("emits price_collapse flag on severe 24h price drops (>=30% warn, >=50% danger)", () => {
+    const base = { paperValue: 100, pools: [pool({ volume24hUsd: "50000" })], poolEvents: [], freezeAuthority: null, now };
+    expect(computeRisk({ ...base, h24PriceChange: -29.9 }).flags.some((f) => f.code === "price_collapse")).toBe(false);
+    expect(computeRisk({ ...base, h24PriceChange: 45 }).flags.some((f) => f.code === "price_collapse")).toBe(false);
+    expect(computeRisk({ ...base, h24PriceChange: null }).flags.some((f) => f.code === "price_collapse")).toBe(false);
+
+    const warn = computeRisk({ ...base, h24PriceChange: -35.2 }).flags.find((f) => f.code === "price_collapse")!;
+    expect(warn.severity).toBe("warn");
+    expect(warn.label).toBe("Sharp 24h drop");
+    expect(warn.evidence[0].value).toBe("-35.2%");
+
+    const danger = computeRisk({ ...base, h24PriceChange: -62.5 }).flags.find((f) => f.code === "price_collapse")!;
+    expect(danger.severity).toBe("danger");
+    expect(danger.label).toBe("Price crash");
+    expect(danger.evidence[0].value).toBe("-62.5%");
+  });
 });
 
 describe("real fixture (balances-w1, fetched 2026-12-02)", () => {
@@ -1032,5 +1064,47 @@ describe("model v10: pump.fun bonding curves", () => {
     const t = evaluateToken(holding(10_000_000, [foreign]));
     expect(t.exitValue).toBe(0);
     expect(t.flags.map((x) => x.code)).toContain("no_liquidity");
+  });
+
+  it("excludes spent curves from volume24hUsd and quiet-pool holder counts", () => {
+    const foreign = pool({ address: "FOREIGN", dex: PUMP_CURVE_DEX, reserveUsd: "900", baseToken: "Coin111111111111111111111111111111111111111", quoteToken: MINT, transactions24h: 500, volume24hUsd: "999999" });
+    const swap = sided(3000, 3000, String(price), { address: "SWAP", dex: PUMP_MIGRATION_DEX, volume24hUsd: "1234", transactions24h: 10 });
+    const active = evaluateToken(holding(10_000_000, [swap, foreign]));
+    expect(active.volume24hUsd).toBe(1234);
+
+    // Long-quiet token with 1 usable PumpSwap pool confirmed by a holder + 1 spent curve:
+    // quiet flag should report "1 of 1 pools", not "1 of 2 pools".
+    const quietSwap = { ...swap, transactions24h: 0, volume24hUsd: "0" };
+    const tokenBalance = String(3000 / price);
+    const held = evaluateToken(
+      holding(10_000_000, [quietSwap, foreign], {
+        quietDays: 45,
+        holders: [{ address: "SWAP", amount: tokenBalance }],
+      }),
+    );
+    const quietFlag = held.flags.find((f) => f.code === "no_trades")!;
+    expect(quietFlag.detail).toContain("1 of 1 pools");
+    expect(quietFlag.evidence.find((e) => e.label === "Pools a holder confirms")?.value).toBe("1 of 1");
+  });
+});
+
+describe("zero-price and zero-value guard", () => {
+  it("returns no_market with finite haircut 0 for zero or negative prices/values", () => {
+    for (const patch of [
+      { priceUsd: "0", valueUsd: "100" },
+      { priceUsd: "1", valueUsd: "0" },
+      { priceUsd: "0", valueUsd: "0" },
+      { priceUsd: "-1", valueUsd: "100" },
+      { priceUsd: "1", valueUsd: "-5" },
+      { address: SOL, priceUsd: "0", valueUsd: "0", quotePrices: { [SOL]: "150" } },
+    ]) {
+      const t = evaluateToken(tok({ totalReserveUsd: "50000", ...patch }));
+      expect(t.level).toBe("none");
+      expect(t.paperValue).toBe(0);
+      expect(t.exitValue).toBe(0);
+      expect(Number.isFinite(t.haircut)).toBe(true);
+      expect(t.haircut).toBe(0);
+      expect(t.flags.map((f) => f.code)).toContain("no_market");
+    }
   });
 });

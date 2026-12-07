@@ -32,7 +32,7 @@ const PRINTER_W = 1.36;
 const SLOT = { z: 0.293, y: 0.52 };
 const FOV = 30;
 const BANDS = 12;
-const SEG_L = 140;
+const SEG_L = 80;
 const SEG_W = 10;
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -157,12 +157,15 @@ export async function mountStage({ root, canvas, sample, onProgress, onReady, on
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 60);
 
   // Light: a warm key from the upper left that casts the shadows, a cool rim from behind for the edges.
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+  const compactDevice = (window.devicePixelRatio || 1) > 1.5 || window.innerWidth < 768 || !finePointer;
+  const shadowSize = compactDevice ? 1024 : 2048;
   scene.add(new THREE.HemisphereLight(0xfffaf0, 0xd9d2c2, 0.6));
   const key = new THREE.DirectionalLight(0xfff4e6, 2.3);
   key.position.set(-1.8, 5.6, 2.6);
   key.target.position.set(0, 0.5, 0);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.015;
@@ -366,12 +369,17 @@ diffuseColor *= ink;`,
    * Lay the strip out along its curve: rising from the slot, leaning back, the free end curling
    * over. `flat` (0 to 1) pulls it straight: at 1 it is a flat sheet standing upright.
    */
-  function bend(out: number, time: number, flat: number) {
+  let lastBendOut = -1;
+  let lastBendFlat = -1;
+  function bend(out: number, flat: number) {
+    if (Math.abs(out - lastBendOut) < 1e-5 && Math.abs(flat - lastBendFlat) < 1e-5) return;
+    lastBendOut = out;
+    lastBendFlat = flat;
     paper.visible = out > 0.002;
     if (!paper.visible) return;
     const ds = out / SEG_L;
     const loose = 1 - flat;
-    let theta = 0.02 * Math.sin(time * 1.1) * loose;
+    let theta = 0;
     let y = SLOT.y;
     let z = SLOT.z;
     const p = positions.array as Float32Array;
@@ -384,19 +392,18 @@ diffuseColor *= ink;`,
       spineT[i] = theta;
       const ny = Math.sin(theta);
       const nz = Math.cos(theta);
-      const twist = 0.05 * Math.pow(s / out, 1.6) * Math.sin(time * 0.8 + 1.3) * loose;
       for (let j = 0; j <= SEG_W; j++) {
         const u = j / SEG_W;
         const x = (u - 0.5) * PAPER_W;
-        const lift = x * Math.sin(twist) + 0.01 * (2 * u - 1) ** 2 * loose;
+        const lift = 0.01 * (2 * u - 1) ** 2 * loose;
         const k = i * (SEG_W + 1) + j;
-        p[k * 3] = x * Math.cos(twist);
+        p[k * 3] = x;
         p[k * 3 + 1] = y + ny * lift;
         p[k * 3 + 2] = z + nz * lift;
         uv[k * 2] = u;
         uv[k * 2 + 1] = 1 - rest / length;
       }
-      const curl = (0.3 + 0.04 * Math.sin(time * 0.7 + s * 3) + 0.55 * rest + 3.2 * Math.exp(-rest / 0.12)) * loose;
+      const curl = (0.3 + 0.55 * rest + 3.2 * Math.exp(-rest / 0.12)) * loose;
       theta += curl * ds;
       y += Math.cos(theta) * ds;
       z -= Math.sin(theta) * ds;
@@ -414,16 +421,16 @@ diffuseColor *= ink;`,
   }
 
   // Where the camera stands while the receipt prints, by section progress.
-  const stampLook = new THREE.Vector3(0, 0.9, 0.2);
+  const stampLook = new THREE.Vector3(0, 0.96, 0.2);
   const keys: [number, Shot][] = [
-    [0, shot(0, 0.62, 0.12, 0.34, 0.22, 1.45, 1.75)],
-    // From here on the camera only comes closer: each shot frames no more than the one before.
-    [0.2, shot(0, 0.8, 0.15, 0.16, 0.16, 1.45, 1.3)],
-    [0.55, shot(0, 0.88, 0.12, -0.06, 0.18, 1.4, 1.3)],
-    [0.72, shot(0, 0.9, 0.1, -0.14, 0.2, 1.3, 1.2)],
-    // Close in on the stamp and stay close: the cut starts from here.
-    [0.82, { look: stampLook, yaw: -0.1, pitch: 0.22, size: 0.95, wide: 1 }],
-    [1, { look: stampLook, yaw: -0.05, pitch: 0.15, size: 0.95, wide: 1 }],
+    [0, shot(0, 0.62, 0.12, 0.34, 0.22, 1.55, 1.78)],
+    // Frame the full printer and receipt inside the right column without overlapping the left copy.
+    [0.2, shot(0, 0.84, 0.14, 0.16, 0.16, 1.65, 1.72)],
+    [0.55, shot(0, 0.94, 0.12, -0.04, 0.17, 1.76, 1.68)],
+    [0.8, shot(0, 0.96, 0.1, -0.08, 0.17, 1.78, 1.66)],
+    // Close in gently on the stamp while keeping the printer clear of the left column and the header in view.
+    [0.88, { look: stampLook, yaw: -0.06, pitch: 0.17, size: 1.72, wide: 1.62 }],
+    [1, { look: stampLook, yaw: -0.03, pitch: 0.14, size: 1.72, wide: 1.62 }],
   ];
   // The cut: the paper is pulled this far up out of the slot and this far forward, then shot head on.
   const PULL = { y: 0.12, z: 0.05 };
@@ -440,17 +447,11 @@ diffuseColor *= ink;`,
 
   // Input and layout.
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-  const finePointer = window.matchMedia("(pointer: fine)").matches;
-  const onPointer = (e: PointerEvent) => {
-    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
-  };
-  if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
 
   let width = 0;
   let height = 0;
   // A device that cannot keep up gets fewer pixels and a smaller shadow map, once.
-  let lowered = false;
+  let lowered = compactDevice;
   const frameTimes: number[] = [];
   function watchFrameRate(seconds: number, sinceIntro: number) {
     if (lowered || navigator.webdriver || sinceIntro < 1500) return;
@@ -474,14 +475,11 @@ diffuseColor *= ink;`,
     if (!w || !h || (w === width && h === height)) return;
     width = w;
     height = h;
-    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, lowered ? 1 : 2, Math.sqrt(4.2e6 / (w * h))));
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, lowered ? 1.5 : 2, Math.sqrt(4.2e6 / (w * h))));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
   }
-  const resizer = new ResizeObserver(resize);
-  resizer.observe(canvas);
-  resize();
 
   // The print section renders its 3D layout only once the scene is ready, so look its parts up as they come.
   const found = new Map<string, HTMLElement | null>();
@@ -494,11 +492,72 @@ diffuseColor *= ink;`,
     return el;
   };
   type Box = { x: number; y: number; w: number; h: number };
-  const box = (el: HTMLElement | null, frame: DOMRect): Box | null => {
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 ? { x: r.left - frame.left, y: r.top - frame.top, w: r.width, h: r.height } : null;
+
+  // Cached layout geometry — updated only on resize / target mount so scroll frames do zero layout reads.
+  const cached = {
+    vh: window.innerHeight,
+    sectionDocTop: 0,
+    sectionHeight: 0,
+    hasSection: false,
+    hero: null as Box | null,
+    print: null as Box | null,
+    hasPin: false,
+    cut: null as Box | null,
   };
+  let layoutDirty = true;
+  let trackedPrint: HTMLElement | null = null;
+  let trackedCut: HTMLElement | null = null;
+
+  function measureLayout() {
+    layoutDirty = false;
+    const scrollY = window.scrollY;
+    const vh = window.innerHeight;
+    const frame = canvas.getBoundingClientRect();
+    const section = find('[data-stage-section="print"]');
+    const pinBox = find("[data-stage-pin]");
+    const printBox = find('[data-stage-target="print"]');
+    const heroBox = find('[data-stage-target="hero"]');
+    const cutBox = find('[data-stage-target="cut"]');
+
+    cached.vh = vh;
+    if (section) {
+      const sr = section.getBoundingClientRect();
+      cached.sectionDocTop = sr.top + scrollY;
+      cached.sectionHeight = sr.height;
+      cached.hasSection = true;
+    } else {
+      cached.hasSection = false;
+    }
+
+    if (heroBox) {
+      const hr = heroBox.getBoundingClientRect();
+      cached.hero = hr.width > 0 && hr.height > 0 ? { x: hr.left - frame.left, y: hr.top + scrollY, w: hr.width, h: hr.height } : null;
+    } else {
+      cached.hero = null;
+    }
+
+    cached.hasPin = Boolean(pinBox);
+    const pinRect = pinBox?.getBoundingClientRect();
+    if (printBox) {
+      const pr = printBox.getBoundingClientRect();
+      cached.print =
+        pr.width > 0 && pr.height > 0
+          ? { x: pr.left - frame.left, y: pinRect ? pr.top - pinRect.top : pr.top - frame.top, w: pr.width, h: pr.height }
+          : null;
+    } else {
+      cached.print = null;
+    }
+
+    if (cutBox && pinRect) {
+      const cr = cutBox.getBoundingClientRect();
+      cached.cut = cr.width > 0 && cr.height > 0 ? { x: cr.left - frame.left, y: cr.top - pinRect.top, w: cr.width, h: cr.height } : null;
+    } else {
+      cached.cut = null;
+    }
+
+    trackedPrint = printBox;
+    trackedCut = cutBox;
+  }
 
   // State that carries from frame to frame.
   let shown = 0;
@@ -511,49 +570,63 @@ diffuseColor *= ink;`,
   let thudded = false;
   let shake = 0;
   let last = performance.now();
+  let lastOpacity = "";
   const look = new THREE.Vector3();
   const offset = new THREE.Vector3();
 
-  function render(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+  /** Renders one frame; returns true if another animation frame is needed. */
+  function render(now: number): boolean {
+    // wake() sets `last` from performance.now(), which can be later than the rAF time of the frame it asks for
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     if (introAt) watchFrameRate((now - last) / 1000, now - introAt);
     last = now;
-    const time = now / 1000;
-    const frame = canvas.getBoundingClientRect();
-    const vh = window.innerHeight;
+
+    // 1. Batch all DOM reads BEFORE any DOM writes.
+    const printEl = find('[data-stage-target="print"]');
+    const cutEl = find('[data-stage-target="cut"]');
+    if (layoutDirty || printEl !== trackedPrint || cutEl !== trackedCut) {
+      measureLayout();
+    }
+    const scrollY = window.scrollY;
+    const cutReady = Boolean(find("[data-cut-ready]"));
 
     // Scroll: how far the print section has come up, then how far it has been scrolled while pinned.
-    let rise = 0;
-    let target = 0;
-    const section = find('[data-stage-section="print"]');
-    if (section) {
-      const r = section.getBoundingClientRect();
-      rise = clamp01(1 - r.top / vh);
-      target = r.height > vh ? clamp01(-r.top / (r.height - vh)) : 0;
-    }
-    shown = damp(shown, target, 0.16, dt);
+    const vh = cached.vh;
+    const sectionTop = cached.hasSection ? cached.sectionDocTop - scrollY : 0;
+    const rise = cached.hasSection ? clamp01(1 - sectionTop / vh) : 0;
+    const target = cached.hasSection && cached.sectionHeight > vh ? clamp01(-sectionTop / (cached.sectionHeight - vh)) : 0;
+
+    shown = damp(shown, target, 0.07, dt);
+    if (Math.abs(shown - target) < 0.0002) shown = target;
     if (Math.abs(shown - published) > 0.0004 || (target === 0 && shown < 0.001 && published !== 0) || (target === 1 && shown > 0.9996 && published !== 1)) {
       published = Math.abs(shown - target) < 0.0004 ? target : shown;
       onProgress(published);
     }
+    // The published progress also drives the page's cut and tape after the canvas hands off: keep
+    // animating until it reaches the scroll position, whatever this frame draws.
+    const settling = shown !== target;
     // The section's two parts: the print (p), then the cut (c), whose first step is the pull (g).
     const p = printOf(shown);
     const c = cutOf(shown);
     const g = smooth(phase(c, CUT.grow));
 
     // Once the page has its picture of the receipt, the canvas fades out and stops drawing.
-    const handed = find("[data-cut-ready]") ? phase(c, CUT.canvasOut) : 0;
-    canvas.style.opacity = handed > 0 ? String(1 - handed) : "";
+    const handed = cutReady ? phase(c, CUT.canvasOut) : 0;
+    const nextOpacity = handed > 0 ? String(1 - handed) : "";
+    if (nextOpacity !== lastOpacity) {
+      canvas.style.opacity = nextOpacity;
+      lastOpacity = nextOpacity;
+    }
 
     // How much paper is out: the intro feeds the header, then the scroll feeds the rest.
     const intro = introAt ? clamp01((now - introAt - 350) / 1500) : 0;
     const introShare = heroShare * (1 - (1 - intro) ** 2);
-    const printed = p < 0.04 ? introShare : Math.max(introShare, printedAt(layout, p));
+    const printed = p < 0.02 ? introShare : Math.max(introShare, printedAt(layout, p));
     const out = printed * length;
     const feeding = (out - fed) / Math.max(dt, 1e-3) > 0.01;
     fed = out;
-    if (handed >= 1) return;
-    bend(out, time, g);
+    if (handed >= 1) return settling;
+    bend(out, g);
 
     for (let i = 0; i < layout.rows.length; i++) uniforms.uReveal.value[i] = settledAt(layout, printed, i);
     uniforms.uReveal.value[layout.rows.length] = totalsAt(layout, printed);
@@ -575,11 +648,13 @@ diffuseColor *= ink;`,
       }
     } else {
       uniforms.uStampOpacity.value *= Math.exp(-dt / 0.08);
+      if (uniforms.uStampOpacity.value < 0.002) uniforms.uStampOpacity.value = 0;
       thudded = false;
     }
     // The pull: the receipt slides straight up out of the slot and a little towards the camera.
     rig.position.set(0, SLOT.y + PULL.y * g, SLOT.z + PULL.z * g);
     shake *= Math.exp(-dt / 0.16);
+    if (shake < 0.005) shake = 0;
 
     // The printer trembles while it feeds; the light blinks.
     printer.position.set(feeding ? (Math.random() - 0.5) * 0.003 : 0, feeding ? Math.random() * 0.002 : 0, 0);
@@ -587,39 +662,49 @@ diffuseColor *= ink;`,
     ledMaterial.emissiveIntensity = feeding ? (Math.sin(now * 0.025) > 0 ? 3 : 0.5) : 0.8;
     printer.updateMatrixWorld();
 
-    // Framing. Where the hero has room beside its text (wide screens), the printer holds still at the
-    // place its box takes once the print section is pinned, and the page scrolls past it. On narrow
-    // screens it comes up with the print section instead.
-    const printBox = find('[data-stage-target="print"]') ?? find('[data-stage-target="hero"]');
-    const pinBox = find("[data-stage-pin]");
-    const heroBox = find('[data-stage-target="hero"]');
-    const live = box(printBox, frame);
-    if (!printBox || !live || !width) return;
-    riseShown = damp(riseShown, rise, 0.22, dt);
+    // Framing from cached rects.
+    if (!width) return settling;
+    const baseBox = cached.print ?? (cached.hero ? { x: cached.hero.x, y: cached.hero.y - scrollY, w: cached.hero.w, h: cached.hero.h } : null);
+    if (!baseBox) return settling;
+    riseShown = damp(riseShown, rise, 0.09, dt);
+    if (Math.abs(riseShown - rise) < 0.0002) riseShown = rise;
     const t = riseShown;
-    let fit: Box = { ...live };
-    const hero = box(heroBox, frame);
-    if (pinBox && hero) {
+    let fit: Box;
+    if (cached.print && cached.hasPin && cached.hero) {
       // The pinned container and the canvas stick and let go together, so this offset is the pinned
       // place: the printer keeps its height on screen. Sideways it moves from the hero's column to the
       // print section's, which never doubles back.
-      fit.y = printBox.getBoundingClientRect().top - pinBox.getBoundingClientRect().top;
-      fit.x = lerp(hero.x, live.x, t);
-      fit.w = lerp(hero.w, live.w, t);
+      fit = {
+        x: lerp(cached.hero.x, cached.print.x, t),
+        y: cached.print.y,
+        w: lerp(cached.hero.w, cached.print.w, t),
+        h: cached.print.h,
+      };
+    } else if (cached.print && cached.hasPin) {
+      fit = { x: cached.print.x, y: Math.max(0, sectionTop) + cached.print.y, w: cached.print.w, h: cached.print.h };
+    } else {
+      fit = { ...baseBox };
     }
 
     // In the cut the frame moves to the box the receipt fills, centred on the screen.
-    const cutBox = g > 0 ? box(find('[data-stage-target="cut"]'), frame) : null;
-    if (cutBox) fit = { x: lerp(fit.x, cutBox.x, g), y: lerp(fit.y, cutBox.y, g), w: lerp(fit.w, cutBox.w, g), h: lerp(fit.h, cutBox.h, g) };
+    if (g > 0 && cached.cut) {
+      fit = { x: lerp(fit.x, cached.cut.x, g), y: lerp(fit.y, cached.cut.y, g), w: lerp(fit.w, cached.cut.w, g), h: lerp(fit.h, cached.cut.h, g) };
+    }
 
-    if (printed >= 0.999 && g === 0) onPaper(out, layout.stamp.y, stampLook).sub(printer.position);
+    if (printed >= 0.999 && g === 0) {
+      onPaper(out, layout.stamp.y, stampLook).sub(printer.position);
+      // Keep the receipt header inside the top of the viewport while framing the stamp.
+      stampLook.y = Math.max(stampLook.y + 0.14, 0.94);
+    }
     const s = mixShot(mixShot(HERO, shotAt(p), smooth(t), current), facing, g, current);
-    pointer.sx = damp(pointer.sx, pointer.x, 0.6, dt);
-    pointer.sy = damp(pointer.sy, pointer.y, 0.6, dt);
+    pointer.sx = damp(pointer.sx, pointer.x, 0.45, dt);
+    pointer.sy = damp(pointer.sy, pointer.y, 0.45, dt);
+    if (Math.abs(pointer.sx - pointer.x) < 0.0005) pointer.sx = pointer.x;
+    if (Math.abs(pointer.sy - pointer.y) < 0.0005) pointer.sy = pointer.y;
     // On arrival the camera glides in from a little further out and to the side. Head on, it holds still.
     const arrive = introAt ? 1 - (1 - clamp01((now - introAt) / 2400)) ** 3 : 0;
     const still = 1 - g;
-    const yaw = s.yaw + (0.35 * (1 - arrive) + pointer.sx * 0.07 + Math.sin(time * 0.3) * 0.025 * (1 - t * 0.6)) * still;
+    const yaw = s.yaw + (0.35 * (1 - arrive) + pointer.sx * 0.07) * still;
     const pitch = s.pitch - pointer.sy * 0.035 * still;
     const tan = Math.tan((FOV / 2) * THREE.MathUtils.DEG2RAD);
     // In a narrow box (phones) the paper matters more than the printer's sides, so crop those.
@@ -632,24 +717,59 @@ diffuseColor *= ink;`,
     camera.setViewOffset(width, height, width / 2 - (fit.x + fit.w / 2), height / 2 - (fit.y + fit.h / 2), width, height);
 
     renderer.render(scene, camera);
+
+    // Stop the rAF loop once intro, scroll, stamp, and pointer have all settled.
+    const introActive = Boolean(introAt) && (now - introAt < 2400 || intro < 1);
+    const scrollActive = shown !== target || riseShown !== rise;
+    const stampActive = stampDown ? now - stampAtTime < 420 || shake > 0 : uniforms.uStampOpacity.value > 0;
+    const pointerActive = pointer.sx !== pointer.x || pointer.sy !== pointer.y;
+    return introActive || scrollActive || stampActive || pointerActive || feeding;
   }
 
-  // Run only while the stage is on screen.
+  // On-demand rAF: only runs while animating and visible; sleeps at 0% CPU when idle or handed off.
   let frameId = 0;
   let visible = true;
+  const wake = () => {
+    if (!visible || frameId) return;
+    last = performance.now();
+    frameId = requestAnimationFrame(loop);
+  };
   const loop = (now: number) => {
     frameId = 0;
-    render(now);
-    if (visible) frameId = requestAnimationFrame(loop);
+    const needsMore = render(now);
+    if (visible && needsMore) frameId = requestAnimationFrame(loop);
   };
+
+  const onPointer = (e: PointerEvent) => {
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+    wake();
+  };
+  const onResize = () => {
+    resize();
+    layoutDirty = true;
+    wake();
+  };
+  if (finePointer) window.addEventListener("pointermove", onPointer, { passive: true });
+  window.addEventListener("scroll", wake, { passive: true });
+  window.addEventListener("resize", onResize);
+
+  const resizer = new ResizeObserver(onResize);
+  resizer.observe(canvas);
+  resizer.observe(root);
+  resize();
+
   const watcher = new IntersectionObserver((entries) => {
     visible = entries.some((e) => e.isIntersecting);
-    if (visible && !frameId) {
-      last = performance.now();
-      frameId = requestAnimationFrame(loop);
-    }
+    if (visible) wake();
   });
   watcher.observe(root);
+
+  // Wake once CutScene's receipt image finishes loading so the canvas can fade out cleanly.
+  const cutReadyObserver = new MutationObserver(() => {
+    if (find("[data-cut-ready]")) wake();
+  });
+  cutReadyObserver.observe(root, { attributes: true, attributeFilter: ["data-cut-ready"], subtree: true });
 
   const lost = (e: Event) => {
     e.preventDefault();
@@ -658,19 +778,22 @@ diffuseColor *= ink;`,
   canvas.addEventListener("webglcontextlost", lost);
 
   // Compile before the first frame so the printer appears whole, then start the intro.
-  bend(0.05, 0, 0);
+  bend(0.05, 0);
   await renderer.compileAsync(scene, camera);
   render(performance.now());
   introAt = performance.now();
   onReady();
-  if (!frameId) frameId = requestAnimationFrame(loop);
+  wake();
 
   return () => {
     if (frameId) cancelAnimationFrame(frameId);
     visible = false;
     watcher.disconnect();
     resizer.disconnect();
+    cutReadyObserver.disconnect();
     window.removeEventListener("pointermove", onPointer);
+    window.removeEventListener("scroll", wake);
+    window.removeEventListener("resize", onResize);
     canvas.removeEventListener("webglcontextlost", lost);
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh) {

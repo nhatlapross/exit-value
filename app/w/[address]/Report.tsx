@@ -2,6 +2,7 @@
 
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isSolanaAddress, shortAddress } from "@/lib/address";
 import { applyLiveQuote, medianAbs, QUIET_DAYS_MAX, QUIET_UNTESTED_MAX_USD, UNLISTED_SIDE_MAX_RATIO, UNLISTED_SIDE_MAX_USD, walletTotals } from "@/lib/engine/exit";
@@ -21,14 +22,15 @@ import {
   type PartQuote,
 } from "@/lib/engine/partial";
 import type { Flag } from "@/lib/engine/types";
-import { pct, signedUsd, usd, utc } from "@/lib/format";
+import { pct, usd, utc } from "@/lib/format";
 import type { QuoteResponse, TokenReport, WalletReport } from "@/lib/report-types";
 import { ExitPlan } from "../../components/ExitPlan";
 import { Headline } from "../../components/Headline";
 import { QuoteTable } from "../../components/QuoteTable";
+import { ScanPipeline } from "../../components/report/ScanPipeline";
 import { TokenTable } from "../../components/TokenTable";
 import { TokenIcon } from "../../components/TokenIcon";
-import { Attribution, Card } from "../../components/ui";
+import { Attribution, Card, Usd } from "../../components/ui";
 import { WalletInput } from "../../components/WalletInput";
 
 type State = { kind: "loading" } | { kind: "error"; message: string; status?: number } | { kind: "ready"; report: WalletReport };
@@ -37,8 +39,8 @@ const NO_ROUTE: Flag = {
   code: "no_route",
   label: "No route",
   severity: "warn",
-  detail: "Jupiter returned no route to sell the full balance into USDC. The estimate is kept until a smaller part of the balance has been quoted, or when that quote could not be fetched.",
-  evidence: [{ label: "Jupiter /swap/v2/order", value: "Failed to get quotes" }],
+  detail: "No Jupiter USDC route for full balance; checking smaller sizes.",
+  evidence: [{ label: "Jupiter /swap/v2/order", value: "No route" }],
 };
 
 /** No route for the full balance nor for the smallest part of it: the estimate is dropped, the position counts as $0. */
@@ -47,10 +49,10 @@ function nothingSellsFlag(estimate: number, parts: PartQuote[]): Flag {
     code: "no_route",
     label: "No route at any size",
     severity: "danger",
-    detail: `Jupiter has no route to sell this token into USDC, for the full balance or for ${parts.map((p) => pct(p.fraction, 0)).join(", ")} of it. In the accuracy study no position without a route for its smallest part had one for a larger part. The exit value counts it as $0${estimate > 0 ? `; the estimate from pool data was ${usd(estimate)}` : ""}.`,
+    detail: `No route at 100% or ${parts.map((p) => pct(p.fraction, 0)).join(" / ")}. Counted as $0${estimate > 0 ? ` (pool est. ${usd(estimate, { compact: true })})` : ""}.`,
     evidence: [
-      { label: "Jupiter /order, full balance", value: "No route" },
-      ...parts.map((p) => ({ label: `Jupiter /order, ${pct(p.fraction, 0)} of the balance`, value: "No route" })),
+      { label: "Full balance", value: "No route" },
+      ...parts.map((p) => ({ label: `${pct(p.fraction, 0)} size`, value: "No route" })),
     ],
   };
 }
@@ -65,11 +67,11 @@ function partSaleFlag(best: BestOrder, full: QuoteResponse, parts: PartQuote[]):
     severity: "warn",
     detail:
       fullUsd === null
-        ? `Jupiter has no route for the full balance, but ${share} of it sells for ${usd(best.usd)}. The exit value counts that one order; the rest stays in the wallet.`
-        : `Selling ${share} of the balance pays ${usd(best.usd)}, ${best.usd > fullUsd * 1.01 ? "more than" : "about the same as"} the ${usd(fullUsd)} quoted for all of it: the position is larger than what the pools can pay. The exit value counts that one order; the rest stays in the wallet.`,
+        ? `No full route; ${share} sells for ${usd(best.usd, { compact: true })}.`
+        : `${share} sells for ${usd(best.usd, { compact: true })} vs ${usd(fullUsd, { compact: true })} for 100%.`,
     evidence: [
-      { label: "Jupiter /order, full balance", value: fullUsd === null ? "No route" : usd(fullUsd) },
-      ...parts.map((p) => ({ label: `Jupiter /order, ${pct(p.fraction, 0)} of the balance`, value: p.status === "ok" ? usd(p.quoteUsd) : p.status === "no_route" ? "No route" : "Unavailable" })),
+      { label: "Full balance", value: fullUsd === null ? "No route" : usd(fullUsd) },
+      ...parts.map((p) => ({ label: `${pct(p.fraction, 0)} size`, value: p.status === "ok" ? usd(p.quoteUsd) : p.status === "no_route" ? "No route" : "Unavailable" })),
     ],
   };
 }
@@ -93,6 +95,10 @@ export function Report({ address }: { address: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   // ?plan=<mint> opens that token's exit plan once the report has loaded (used by calendar reminders).
   const [planFor, setPlanFor] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("plan")));
+  const [inspectMint, setInspectMint] = useState<{ mint: string; seq: number } | null>(null);
+  const handleInspectToken = useCallback((mint: string) => {
+    setInspectMint((prev) => ({ mint, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
   const closePlan = useCallback(() => {
     setPlanFor(null);
     const url = new URL(window.location.href);
@@ -242,25 +248,43 @@ export function Report({ address }: { address: string }) {
     setReloadKey((k) => k + 1);
   }, []);
 
-  if (state.kind === "loading") return <Loading address={address} />;
-  if (state.kind === "error") return <ErrorView address={address} message={state.message} onRetry={valid ? reload : undefined} />;
-  if (!report || !merged) return null;
-
-  const empty = report.tokens.length === 0;
-  const planToken = planFor ? merged.tokens.find((t) => t.address === planFor) ?? null : null;
+  const empty = report ? report.tokens.length === 0 : false;
+  const planToken = report && merged && planFor ? merged.tokens.find((t) => t.address === planFor) ?? null : null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <AnimatePresence mode="wait" initial={false}>
+      {state.kind === "loading" ? (
+        <ScanPipeline key={`scan-${address}-${reloadKey}`} address={address} />
+      ) : state.kind === "error" ? (
+        <motion.div
+          key="report-error"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+          className="flex flex-1 flex-col"
+        >
+          <ErrorView address={address} message={state.message} onRetry={valid ? reload : undefined} />
+        </motion.div>
+      ) : report && merged ? (
+        <motion.main
+          key={`report-${address}-${reloadKey}`}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.3, ease: [0.2, 0.7, 0.2, 1] }}
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6"
+        >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl leading-tight sm:text-4xl">
+          <h1 className="font-display text-2xl leading-tight sm:text-3xl">
             Wallet{" "}
-            <a href={`https://solscan.io/account/${address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[0.6em] font-medium text-ink-2 hover:text-ink" title={address}>
+            <a href={`https://solscan.io/account/${address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[0.62em] font-medium text-ink-2 hover:text-ink" title={address}>
               {shortAddress(address)}
             </a>
           </h1>
-          <p className="mt-1 text-xs text-ink-3">
-            Data fetched {utc(report.fetchedAt)} · {report.totalHoldings} holdings on Solana ·{" "}
+          <p className="mt-0.5 text-[11.5px] text-ink-3">
+            Fetched {utc(report.fetchedAt)} · {report.totalHoldings} holdings on Solana ·{" "}
             <button type="button" onClick={reload} className="underline decoration-rule-2 underline-offset-2 hover:text-ink-2">
               Refresh
             </button>
@@ -274,18 +298,18 @@ export function Report({ address }: { address: string }) {
 
       {publicKey && !isOwner && (
         <p className="mt-4 rounded-[3px] border border-rule bg-sheet px-3 py-2 text-xs text-ink-2">
-          Connected wallet {shortAddress(publicKey.toBase58())} is not the wallet you are viewing. Signing is only available for your own wallet.{" "}
+          Read-only · connected as {shortAddress(publicKey.toBase58())}.{" "}
           <a className="text-gain hover:underline" href={`/w/${publicKey.toBase58()}`}>
-            View my wallet
+            Open my wallet →
           </a>
         </p>
       )}
 
       {empty ? (
         <Card className="mt-8 p-8 text-center">
-          <h2 className="font-display text-2xl">No priced tokens in this wallet</h2>
-          <p className="mt-2 text-sm text-ink-2">
-            CoinGecko found {report.totalHoldings} holdings on Solana, {report.unpriced.length} of them without a price. There is nothing to sell at a market price.
+          <h2 className="font-display text-2xl">No priced tokens</h2>
+          <p className="mt-2 font-mono text-xs text-ink-3">
+            {report.totalHoldings} holdings · {report.unpriced.length} unpriced · $0 exit value
           </p>
           <div className="mx-auto mt-6 max-w-xl">
             <WalletInput compact />
@@ -293,43 +317,93 @@ export function Report({ address }: { address: string }) {
         </Card>
       ) : (
         <>
-          <Headline totals={merged.totals} quoting={quoting} quotingParts={quotingParts} quotesDone={Object.keys(quotes).length} quotesTotal={report.quoteCandidates.length} />
+          <Headline
+            totals={merged.totals}
+            tokens={merged.tokens}
+            quoting={quoting}
+            quotingParts={quotingParts}
+            quotesDone={Object.keys(quotes).length}
+            quotesTotal={report.quoteCandidates.length}
+            onInspectToken={handleInspectToken}
+            onPlanToken={setPlanFor}
+          />
 
-          {merged.pnl && (
-            <Card className="mt-4 grid gap-4 p-5 sm:grid-cols-3">
-              <div>
-                <p className="label text-ink-3">Paper PnL</p>
-                <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.paper)}</p>
-                <p className="mt-0.5 text-xs text-ink-3">
-                  CoinGecko unrealized PnL, {merged.pnl.n} tracked token{merged.pnl.n === 1 ? "" : "s"}
-                </p>
-              </div>
-              <div>
-                <p className="label text-ink-3">Exit PnL</p>
-                <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.exit)}</p>
-                <p className="mt-0.5 text-xs text-ink-3">After the haircut on the same tokens</p>
-              </div>
-              <p className="self-center text-sm text-ink-2">
-                {merged.pnl.paper > 0 && merged.pnl.exit < 0
-                  ? `Selling now turns a ${usd(merged.pnl.paper)} paper profit into a ${usd(-merged.pnl.exit)} loss.`
-                  : merged.pnl.paper > 0 && merged.pnl.exit < merged.pnl.paper
-                  ? `${pct(1 - merged.pnl.exit / merged.pnl.paper, 0)} of the unrealized profit disappears when the pools absorb the sale.`
-                  : `Covers ${merged.pnl.n} of ${merged.tokens.length} priced tokens; others have no trade history in CoinGecko PnL.`}
-              </p>
-            </Card>
-          )}
+          {merged.pnl &&
+            (merged.tokens.length > 0 && merged.pnl.n / merged.tokens.length < 0.25 ? (
+              <Card className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="label text-ink-3">Partial PnL</span>
+                  <span>
+                    Paper{" "}
+                    <Usd
+                      value={merged.pnl.paper}
+                      compact
+                      signed
+                      className={`tabular font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}
+                    />
+                  </span>
+                  <span aria-hidden="true" className="text-rule-2">
+                    →
+                  </span>
+                  <span>
+                    Exit{" "}
+                    <Usd
+                      value={merged.pnl.exit}
+                      compact
+                      signed
+                      className={`tabular font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}
+                    />
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-ink-3">
+                  {merged.pnl.n}/{merged.tokens.length} tracked
+                </span>
+              </Card>
+            ) : (
+              <Card className="mt-4 grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:p-5">
+                <div>
+                  <p className="label text-ink-3">Paper PnL</p>
+                  <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}>
+                    <Usd value={merged.pnl.paper} compact signed />
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-ink-3">
+                    {merged.pnl.n}/{merged.tokens.length} tracked
+                  </p>
+                </div>
+                <div>
+                  <p className="label text-ink-3">Exit PnL</p>
+                  <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}>
+                    <Usd value={merged.pnl.exit} compact signed />
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-ink-3">After haircut</p>
+                </div>
+                <div className="col-span-2 sm:col-span-1 sm:border-l sm:border-rule sm:pl-5">
+                  <p className="label text-ink-3">PnL delta</p>
+                  <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.exit - merged.pnl.paper < 0 ? "text-loss" : "text-gain"}`}>
+                    <Usd value={merged.pnl.exit - merged.pnl.paper} compact signed />
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-ink-3">
+                    {merged.pnl.paper > 0 && merged.pnl.exit < merged.pnl.paper
+                      ? `${pct(1 - merged.pnl.exit / merged.pnl.paper, 0)} profit lost`
+                      : "Exit vs paper"}
+                  </p>
+                </div>
+              </Card>
+            ))}
 
-          <TokenTable tokens={merged.tokens} quotes={quotes} parts={parts} onPlan={setPlanFor} />
+          <TokenTable tokens={merged.tokens} quotes={quotes} parts={parts} onPlan={setPlanFor} focusRequest={inspectMint} />
 
           <QuoteTable candidates={report.quoteCandidates} quotes={quotes} parts={parts} quoting={quoting} errors={merged.errors} medianError={merged.medianError} tokens={merged.tokens} />
 
           {report.unpriced.length > 0 && (
-            <Card className="mt-6 p-5">
-              <h2 className="font-display text-xl text-ink">No price ({report.unpriced.length})</h2>
-              <p className="mt-1 text-xs text-ink-3">CoinGecko returned no price for these tokens. They are left out of the paper total and count as $0.</p>
-              <p className="mt-2 flex flex-wrap gap-2 text-xs text-ink-2">
+            <Card className="mt-4 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-lg text-ink">Unpriced ({report.unpriced.length})</h2>
+                <span className="font-mono text-[11px] text-ink-3">Excluded · $0 exit</span>
+              </div>
+              <p className="mt-2 flex flex-wrap gap-1.5 text-xs text-ink-2">
                 {report.unpriced.map((t) => (
-                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded border border-rule px-2 py-1 hover:border-rule-2">
+                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded border border-rule px-2 py-0.5 hover:border-rule-2">
                     {t.image && <TokenIcon src={t.image} symbol={t.symbol} size={14} />}
                     {t.symbol || shortAddress(t.address)}
                   </a>
@@ -362,7 +436,9 @@ export function Report({ address }: { address: string }) {
       </footer>
 
       {planToken && <ExitPlan token={planToken} quote={quotes[planToken.address] ?? null} isOwner={isOwner} owner={address} onClose={closePlan} />}
-    </main>
+        </motion.main>
+      ) : null}
+    </AnimatePresence>
   );
 }
 
@@ -388,21 +464,6 @@ function ShareButton({ address }: { address: string }) {
   );
 }
 
-function Loading({ address }: { address: string }) {
-  return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6" aria-busy="true">
-      <p className="text-sm text-ink-2">
-        Reading <span className="font-mono">{shortAddress(address)}</span>: balances, pools and liquidity events from CoinGecko…
-      </p>
-      <div className="mt-6 grid animate-pulse gap-4 sm:grid-cols-2">
-        <div className="h-36 rounded-[3px] bg-sheet" />
-        <div className="h-36 rounded-[3px] bg-sheet" />
-      </div>
-      <div className="mt-6 h-64 animate-pulse rounded-[3px] bg-sheet" />
-    </main>
-  );
-}
-
 function ErrorView({ address, message, onRetry }: { address: string; message: string; onRetry?: () => void }) {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-16 sm:px-6">
@@ -424,80 +485,43 @@ function ErrorView({ address, message, onRetry }: { address: string; message: st
 }
 
 function Assumptions({ report }: { report: WalletReport }) {
+  const rules: [string, string][] = [
+    ["Paper value", "CoinGecko value_usd per token (SOL/USDC/USDT use live market price)."],
+    ["Exit model", `Constant-product D·V′ ÷ (D + V′) minus swap fee (measured from trades, else ${pct(report.assumptions.fee)}).`],
+    ["Live quotes", `Top ${QUOTE_TOKENS} positions + up to ${WEIGHTY_QUOTE_TOKENS} >= ${pct(WEIGHTY_SHARE, 0)} weight + ${QUIET_QUOTE_TOKENS} quiet tokens via Jupiter USDC quotes.`],
+    ["Partial sells", `Quotes under 75% paper check 50/25/10/3% sizes (top ${PART_TOKENS}); no route at 3% = $0.`],
+    ["Pool depth", `Top ${report.assumptions.deepTokens} tokens use per-side pool balances (up to 20 pools); others use total_reserve_in_usd.`],
+    ["Concentrated LP", `Top ${report.assumptions.tradeTokens} tokens measure depth from recent trade impact (Orca/Raydium/Meteora).`],
+    ["Quiet pools", `No 24h trades: valid up to ${QUIET_DAYS_MAX}d (capped at ${usd(QUIET_UNTESTED_MAX_USD)} untested), else holder-verified or $0.`],
+    ["Unpriced pairs", `Capped at ${UNLISTED_SIDE_MAX_RATIO}× priced-side depth (min ${usd(UNLISTED_SIDE_MAX_USD)}).`],
+    ["pump.fun & LP", "Virtual curve (30 SOL + 279.9M, 1.25% fee). LP removals cover PumpSwap & Meteora DAMM v2."],
+  ];
+
   return (
-    <Card className="mt-6 p-5">
-      <h2 className="font-display text-xl text-ink">How these numbers are calculated</h2>
-      <ul className="mt-3 grid gap-2 text-sm leading-relaxed text-ink-2 md:grid-cols-2">
-        <li>
-          <b className="text-ink">Paper value</b> is CoinGecko <code>value_usd</code> per holding, not recalculated. The exception is SOL, USDC and USDT, which use
-          CoinGecko&apos;s market price: the wallet endpoint&apos;s price for SOL can lag it by a few percent.
-        </li>
-        <li>
-          <b className="text-ink">Exit value (estimate)</b> assumes a constant-product pool: with one-sided depth D and position V′, you receive D·V′ ÷ (D + V′), minus the swap
-          fee. D is what the pools that traded in the last 24 hours hold of the token, and V′ is your position at the price of the pool that traded the most, which is fresher than the
-          wallet&apos;s price. So an estimate can sit slightly above paper value.
-        </li>
-        <li>
-          <b className="text-ink">The {report.assumptions.deepTokens} largest tokens</b> use their pools&apos; actual balances on each side (up to 20 pools each, CoinGecko pool
-          composition). A pool that holds less than half as much on the other side pays out at most that other side. Every other token uses <code>total_reserve_in_usd</code> from the
-          balances endpoint with a fresh price, and counts as $0 when CoinGecko shows no 24h volume for it.
-        </li>
-        <li>
-          <b className="text-ink">Pools with no trades in 24 hours do not count</b> when another pool did trade. When none did, the token is still valued if its largest pool traded
-          within the last {QUIET_DAYS_MAX} days, and is flagged. No trade has tested those balances, so above {usd(QUIET_UNTESTED_MAX_USD)} only what the pools hold of SOL, USDC,
-          USDT and tokens with a market price counts. Past {QUIET_DAYS_MAX} days most reported reserves are stale: a pool then counts only when it is a constant-product pool
-          against SOL, USDC or USDT and one of the token&apos;s largest holders (CoinGecko top holders) still holds the token balance the pool reports, up to{" "}
-          {usd(QUIET_UNTESTED_MAX_USD)} in all. Otherwise the token is counted as $0 until a live quote confirms a price.
-        </li>
-        <li>
-          <b className="text-ink">pump.fun bonding curves</b> trade as a constant product over virtual reserves: 30 SOL and 279.9 million tokens more than the curve holds. A
-          coin still on its curve is valued with that curve: depth is the virtual SOL reserve, one sale takes out at most the SOL really in it, and the fee is the curve&apos;s own
-          1.25%. A curve does not count once its coin trades on PumpSwap and the curve itself stopped trading (it has completed), nor when it is another coin&apos;s curve priced in
-          this token (selling into it buys that coin).
-        </li>
-        <li>
-          <b className="text-ink">Pools paired with a token nobody prices</b> are believed only so far. A pool&apos;s dollar figures come from its own last trades, so two worthless
-          tokens paired with each other can report any amount. What a token&apos;s pools hold in tokens without a CoinGecko market price counts up to {UNLISTED_SIDE_MAX_RATIO}× what its
-          pools hold in SOL, USDC, USDT and tokens that have one, and at least up to {usd(UNLISTED_SIDE_MAX_USD)}. A token cut by this rule is flagged Unpriced pair.
-        </li>
-        <li>
-          <b className="text-ink">The {QUOTE_TOKENS} largest positions</b> are replaced by a live Jupiter quote for selling the full balance into USDC when one is available. So are up
-          to {WEIGHTY_QUOTE_TOKENS} smaller positions whose estimate is at least {pct(WEIGHTY_SHARE, 0)} of the wallet&apos;s exit value, and up to {QUIET_QUOTE_TOKENS} tokens
-          whose pools did not trade in 24 hours. When that quote pays under 75% of paper value, the {PART_TOKENS} largest such positions are also quoted at 50%, 25%, 10%
-          and 3% of the balance: if a part pays as much as everything, the exit value counts that one order and the token is flagged Sell in parts. When the full balance has no route,
-          3% of it is quoted first: if that has no route either, the token counts as $0 (in the accuracy study no such position sold at a larger size); otherwise the other parts are
-          quoted too.
-        </li>
-        <li>
-          <b className="text-ink">Concentrated-liquidity pools</b> (Orca Whirlpool, Raydium CLMM, Meteora DLMM) keep liquidity near the current price, which their reserves do not
-          show. For the {report.assumptions.tradeTokens} largest tokens their depth is measured from how far the pool&apos;s own recent trades moved its price (CoinGecko pool trades), and
-          one sale takes out at most the pool&apos;s other side. With too few trades the old rule applies (1.6× half the reserve) and the token is marked Low confidence.
-        </li>
-        <li>
-          <b className="text-ink">The swap fee is measured</b> from the same trades: buys and sells of a pool execute apart by twice its fee. Pools in the study charged from 0.01% to
-          3.6%. Where there are no trades to measure it from, {pct(report.assumptions.fee)} is assumed.
-        </li>
-        <li>
-          <b className="text-ink">Pool figures are brought up to date.</b> A pool&apos;s dollar figures use the price of its other token (usually SOL) as of some earlier moment. The model
-          multiplies them by that token&apos;s current market price ÷ the price the pool used (CoinGecko market price, for SOL, USDC and USDT), which matters most for tokens that have
-          not traded for days.
-        </li>
-        <li>
-          <b className="text-ink">Liquidity removals</b> come from CoinGecko liquidity events, which only cover PumpSwap and Meteora DAMM v2 pools. Other pools show Not covered.
-        </li>
-        <li>
-          <b className="text-ink">SOL, USDC and USDT</b> are treated as fully liquid, at CoinGecko&apos;s market price. Tokens without a price are excluded and count as $0.
-        </li>
-      </ul>
-      <details className="mt-4 text-xs text-ink-3">
-        <summary className="cursor-pointer hover:text-ink-2">Data sources for this report</summary>
-        <ul className="mt-2 space-y-1">
+    <Card className="mt-4">
+      <details className="group p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
+          <span className="font-mono text-xs font-medium uppercase tracking-wider text-ink-2 group-hover:text-ink">
+            Methodology &amp; data sources ({report.sources.length + 1})
+          </span>
+          <span className="font-mono text-[11px] text-ink-3 group-open:hidden">Show +</span>
+          <span className="hidden font-mono text-[11px] text-ink-3 group-open:inline">Hide −</span>
+        </summary>
+        <dl className="mt-3 grid gap-x-6 gap-y-2 border-t border-rule pt-3 text-xs leading-relaxed text-ink-2 md:grid-cols-2">
+          {rules.map(([k, v]) => (
+            <div key={k}>
+              <dt className="inline font-semibold text-ink">{k}: </dt>
+              <dd className="inline">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="mt-3 space-y-0.5 border-t border-rule pt-3 font-mono text-[10.5px] text-ink-3">
           {report.sources.map((s) => (
             <li key={s.endpoint}>
               {s.endpoint} · {utc(s.fetchedAt)}
             </li>
           ))}
-          <li>Jupiter GET /swap/v2/order · fetched per token, see the comparison table</li>
+          <li>Jupiter GET /swap/v2/order · per token</li>
         </ul>
       </details>
     </Card>

@@ -1,11 +1,12 @@
 /**
- * Exit Value model v7 (pure, no network). Constant-product approximation:
+ * Exit Value model v10 (pure, no network). Constant-product approximation:
  *   grossOut = min(D·V′ / (D + V′), cap), exitValue = grossOut·(1 − f)
  * D is what the pools that traded in the last 24 hours hold of the token (for concentrated
- * liquidity: the depth measured from the pool's own trades), V′ is the position valued at the
- * price of the pool that traded the most, and f is the fee measured from trades where they were
- * looked up. Every pool figure is brought up to date with the market price of the pool's other token.
- * See README "How the numbers are calculated". Earlier versions are kept in ./model-v1 to -v6.
+ * liquidity: the depth measured from the pool's own trades; for pump.fun curves: virtual SOL
+ * reserves, with spent curves excluded), V′ is the position valued at the price of the pool that
+ * traded the most, and f is the fee measured from trades (or the curve's published fee). Every
+ * pool figure is brought up to date with the market price of the pool's other token.
+ * See README "How the numbers are calculated". Earlier versions are kept in ./model-v1 to -v9.
  */
 import Decimal from "decimal.js";
 import { fitFee, usableFit } from "./trades";
@@ -617,12 +618,13 @@ const days = (n: number) => (n < 1.5 ? "about a day" : `about ${Math.round(n)} d
 export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax: number = QUIET_UNTESTED_MAX_USD, quietLimitsAll = false, curves = true): TokenExit {
   const price = parseNum(t.priceUsd);
   const value = parseNum(t.valueUsd);
+  const pools = t.pools && curves ? exitPools(t.pools, t.address) : t.pools;
   const base: TokenExit = {
     address: t.address,
     symbol: t.symbol,
     name: t.name,
     balance: t.balance,
-    priceUsd: price ? price.toNumber() : null,
+    priceUsd: price && price.gt(0) ? price.toNumber() : null,
     paperValue: 0,
     exitValue: 0,
     estimatedExitValue: 0,
@@ -636,7 +638,7 @@ export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax
     reserveSource: null,
     poolValueUsd: null,
     quietDays: null,
-    volume24hUsd: t.pools ? totalPoolVolume(t.pools) : (parseNum(t.light?.volume24hUsd)?.toNumber() ?? null),
+    volume24hUsd: pools ? totalPoolVolume(pools) : (parseNum(t.light?.volume24hUsd)?.toNumber() ?? null),
     mainPoolDex: null,
     lowConfidence: false,
     fee: null,
@@ -646,7 +648,7 @@ export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax
   };
 
   // No price: not counted in paper total, exit value 0.
-  if (!price || !value) {
+  if (!price || !price.gt(0) || !value || !value.gt(0)) {
     base.flags.push(flag("no_market", "No price", "warn", "CoinGecko returned no USD price for this token, so it is excluded from the paper total."));
     return base;
   }
@@ -659,7 +661,7 @@ export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax
     // hours during the studies (docs/data-check.md), so a base asset is valued at the market
     // price when the caller has it. Nothing here is modelled: paper and exit value move together.
     const market = parseNum(t.quotePrices?.[t.address === NATIVE_SOL ? WRAPPED_SOL : t.address]);
-    const ratio = market ? market.div(price) : null;
+    const ratio = market && market.gt(0) ? market.div(price) : null;
     if (market && ratio && ratio.sub(1).abs().lte(BASE_PRICE_MAX_GAP)) {
       const v = V.mul(ratio).toNumber();
       return { ...base, priceUsd: market.toNumber(), walletPriceUsd: price.toNumber(), paperValue: v, exitValue: v, estimatedExitValue: v, level: "base" };
@@ -680,7 +682,6 @@ export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax
   let feeMeasured = false;
   let feeFromCurve = false;
   let fromTrades = 0;
-  const pools = t.pools && curves ? exitPools(t.pools, t.address) : t.pools;
   const held = pools && t.holders ? longQuietPools(pools, t.address, t.holders) : null;
   const pd = pools && pools.length > 0 ? poolDepth(t.pools!, t.address, price, quietDays, t.quotePrices, quietMax, t.listedMints ? new Set(t.listedMints) : null, quietLimitsAll, held, curves) : null;
   if (!pd && t.pools && pools && pools.length < t.pools.length && t.pools.some(hasReserve)) {
@@ -795,11 +796,11 @@ export function evaluateToken(t: TokenInput, fee: number = DEFAULT_FEE, quietMax
         "No trades in 24h",
         "warn",
         pd?.heldOnly
-          ? `None of this token's pools traded in the last 24 hours; the largest last traded ${days(quietDays ?? 0)} ago. After that long most reported reserves are stale, so the estimate counts only the constant-product pools against SOL, USDC or USDT whose token balance one of the token's largest holders still holds (${pd.counted} of ${t.pools!.length} pools), at today's price of the pools' other token and up to $${quietMax.toLocaleString("en-US")} before the fee. Prefer the live quote.`
+          ? `None of this token's pools traded in the last 24 hours; the largest last traded ${days(quietDays ?? 0)} ago. After that long most reported reserves are stale, so the estimate counts only the constant-product pools against SOL, USDC or USDT whose token balance one of the token's largest holders still holds (${pd.counted} of ${pools!.length} pools), at today's price of the pools' other token and up to $${quietMax.toLocaleString("en-US")} before the fee. Prefer the live quote.`
           : `None of this token's pools traded in the last 24 hours; the largest last traded ${days(quietDays ?? 0)} ago. The estimate uses the balances the pools report, which no trade has tested since, at today's price of the pools' other token.${
               pd?.quietLimited ? ` Those balances would pay more than untested balances are believed for: the estimate is limited to $${quietMax.toLocaleString("en-US")} before the fee.` : ""
             } Prefer the live quote.`,
-        [{ label: "Days since the largest pool traded", value: (quietDays ?? 0).toFixed(1) }, ...(pd?.heldOnly ? [{ label: "Pools a holder confirms", value: `${pd.counted} of ${t.pools!.length}` }] : [])],
+        [{ label: "Days since the largest pool traded", value: (quietDays ?? 0).toFixed(1) }, ...(pd?.heldOnly ? [{ label: "Pools a holder confirms", value: `${pd.counted} of ${pools!.length}` }] : [])],
       ),
     );
   }

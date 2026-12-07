@@ -17,36 +17,142 @@ export function useReducedMotion(): boolean {
   );
 }
 
+export interface ScrollMetrics {
+  /** Pinned scroll progress, 0 while above the pin, 1 once scrolled past. */
+  progress: number;
+  /** Entrance progress, 0 when the top enters the bottom of the viewport, 1 when it reaches the top. */
+  enter: number;
+  /** Cached viewport height used for the calculation. */
+  vh: number;
+  /** Cached distance from the top of the document to the element. */
+  top: number;
+  /** Cached height of the element. */
+  height: number;
+}
+
+export interface ScrollProgressOptions {
+  enabled?: boolean;
+  rootMargin?: string;
+}
+
 /**
- * Progress of a pinned scene, 0 to 1: how far a tall element has been scrolled past while its
- * sticky child fills the screen. Read once per animation frame.
+ * Ref-based, IntersectionObserver-gated scroll progress hook. Caches section geometry via
+ * ResizeObserver and computes progress from `window.scrollY` inside a single rAF — no React
+ * setState on scroll, no per-frame getBoundingClientRect, and no off-screen scroll listeners.
  */
-export function usePinnedProgress<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [progress, setProgress] = useState(0);
+export function useScrollProgress<T extends HTMLElement>(
+  ref: RefObject<T | null>,
+  onProgress: (progress: number, metrics: ScrollMetrics) => void,
+  options?: ScrollProgressOptions,
+): void {
+  const enabled = options?.enabled ?? true;
+  const rootMargin = options?.rootMargin ?? "100px 0px 100px 0px";
+  const cbRef = useRef(onProgress);
+  useEffect(() => {
+    cbRef.current = onProgress;
+  });
+
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
+    if (!el || !enabled) return;
+
+    let top = 0;
+    let height = 0;
+    let vh = 0;
+    let raf = 0;
+    let active = false;
+
+    const measureLayout = () => {
       const rect = el.getBoundingClientRect();
-      const span = rect.height - window.innerHeight;
-      const value = span > 0 ? Math.min(1, Math.max(0, -rect.top / span)) : rect.top < window.innerHeight / 2 ? 1 : 0;
-      setProgress((before) => (Math.abs(before - value) >= 0.002 || value === 0 || value === 1 ? value : before));
+      top = rect.top + window.scrollY;
+      height = rect.height;
+      vh = window.innerHeight;
     };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
+
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY;
+      const span = height - vh;
+      const progress = span > 0 ? Math.min(1, Math.max(0, (y - top) / span)) : top - y < vh / 2 ? 1 : 0;
+      const enter = vh > 0 ? Math.min(1, Math.max(0, 1 - (top - y) / vh)) : 1;
+      cbRef.current(progress, { progress, enter, vh, top, height });
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+
+    const onResize = () => {
+      measureLayout();
+      if (active) schedule();
+      else update();
+    };
+
+    measureLayout();
+    update();
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const intersecting = entries.some((e) => e.isIntersecting);
+        if (intersecting && !active) {
+          active = true;
+          measureLayout();
+          update();
+          window.addEventListener("scroll", schedule, { passive: true });
+        } else if (!intersecting && active) {
+          active = false;
+          window.removeEventListener("scroll", schedule);
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+          // One final clamp to 0 or 1 in case the user scrolled quickly past the section.
+          update();
+        }
+      },
+      { rootMargin },
+    );
+    io.observe(el);
+
+    const ro = new ResizeObserver(onResize);
+    ro.observe(el);
+    ro.observe(document.documentElement);
+    window.addEventListener("resize", onResize, { passive: true });
+
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) cancelAnimationFrame(frame);
+      io.disconnect();
+      ro.disconnect();
+      window.removeEventListener("resize", onResize);
+      if (active) window.removeEventListener("scroll", schedule);
+      if (raf) cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [ref, enabled, rootMargin]);
+}
+
+/**
+ * Progress of a pinned scene, 0 to 1: how far a tall element has been scrolled past while its
+ * sticky child fills the screen. IntersectionObserver-gated; pass `enabled = false` to disable.
+ */
+export function usePinnedProgress<T extends HTMLElement>(enabled?: boolean): [RefObject<T | null>, number];
+export function usePinnedProgress<T extends HTMLElement>(externalRef: RefObject<T | null>, enabled?: boolean): [RefObject<T | null>, number];
+export function usePinnedProgress<T extends HTMLElement>(
+  arg1?: boolean | RefObject<T | null>,
+  arg2?: boolean,
+): [RefObject<T | null>, number] {
+  const internalRef = useRef<T>(null);
+  const isRef = typeof arg1 === "object" && arg1 !== null;
+  const ref = isRef ? arg1 : internalRef;
+  const enabled = isRef ? (arg2 ?? true) : (arg1 ?? true);
+  const [progress, setProgress] = useState(0);
+
+  useScrollProgress(
+    ref,
+    (value) => {
+      setProgress((before) => (Math.abs(before - value) >= 0.002 || value === 0 || value === 1 ? value : before));
+    },
+    { enabled },
+  );
+
   return [ref, progress];
 }
 

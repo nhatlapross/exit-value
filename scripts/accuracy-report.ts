@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { replay, summarize, type AccuracyDataset, type ErrorStats } from "../lib/engine/accuracy";
-import { MODEL_V1, MODEL_V2, MODEL_V3, MODEL_V4, MODEL_V5, MODEL_V6, MODEL_V7, MODEL_V8, MODEL_V9 } from "../lib/engine/models";
+import { MODEL_V1, MODEL_V2, MODEL_V3, MODEL_V4, MODEL_V5, MODEL_V6, MODEL_V7, MODEL_V8, MODEL_V9, MODEL_V10 } from "../lib/engine/models";
 
 const pct = (x: number | null) => (x === null ? "—" : (x * 100).toFixed(1) + "%");
 const line = (name: string, s: ErrorStats) =>
@@ -21,7 +21,7 @@ for (const file of process.argv.slice(2)) {
   }
   console.log(`\n=== ${file}  (${ds.startedAt} to ${ds.finishedAt})`);
   let first = true;
-  for (const model of [MODEL_V1, MODEL_V2, MODEL_V3, MODEL_V4, MODEL_V5, MODEL_V6, MODEL_V7, MODEL_V8, MODEL_V9]) {
+  for (const model of [MODEL_V1, MODEL_V2, MODEL_V3, MODEL_V4, MODEL_V5, MODEL_V6, MODEL_V7, MODEL_V8, MODEL_V9, MODEL_V10]) {
     const s = summarize(replay(ds.observations, model));
     if (first) {
       console.log(`positions ${s.positions}, quoted ${s.quoted}, no route ${s.noRoute}, failed ${s.failed}, wallets ${s.wallets}, tokens ${s.tokens}`);

@@ -45,6 +45,7 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
   const track = useRef<HTMLDivElement>(null);
   const words = useRef<(HTMLDivElement | null)[]>([]);
   const held = useRef(false);
+  const wakeRef = useRef<(() => void) | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -68,29 +69,66 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
     };
   }, [layout]);
 
-  // The picture of the finished receipt, drawn the way the 3D paper shows it at the end.
+  // Defer drawing the finished receipt until the print section approaches the viewport so hero load stays snappy.
   useEffect(() => {
+    const el = root.current;
+    if (!el) return;
     let url = "";
     let cancelled = false;
-    import("./receipt-canvas")
-      .then(async ({ drawPrint, loadFonts, readFonts }) => {
-        const fonts = readFonts();
-        await loadFonts(fonts);
-        drawPrint(sample, layout, fonts).toBlob((blob) => {
-          if (!blob || cancelled) return;
-          url = URL.createObjectURL(blob);
-          setSrc(url);
-        });
-      })
-      .catch((error: unknown) => console.warn("The receipt picture for the cut could not be drawn.", error));
+    let started = false;
+    let idleId = 0;
+    let timerId = 0;
+
+    const run = () => {
+      if (cancelled) return;
+      import("./receipt-canvas")
+        .then(async ({ drawPrint, loadFonts, readFonts }) => {
+          const fonts = readFonts();
+          await loadFonts(fonts);
+          if (cancelled) return;
+          drawPrint(sample, layout, fonts).toBlob((blob) => {
+            if (!blob || cancelled) return;
+            url = URL.createObjectURL(blob);
+            setSrc(url);
+          });
+        })
+        .catch((error: unknown) => console.warn("The receipt picture for the cut could not be drawn.", error));
+    };
+
+    const trigger = () => {
+      if (started || cancelled) return;
+      started = true;
+      observer.disconnect();
+      if (store.get() >= 0.45) {
+        run();
+      } else if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(run, { timeout: 1200 });
+      } else {
+        timerId = window.setTimeout(run, 100);
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) trigger();
+      },
+      { rootMargin: "120% 0px" },
+    );
+    observer.observe(el);
+    if (store.get() > 0.1) trigger();
+
     return () => {
       cancelled = true;
+      observer.disconnect();
+      if (idleId && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (timerId) window.clearTimeout(timerId);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [sample, layout]);
+  }, [sample, layout, store]);
 
   useEffect(() => {
     held.current = paused;
+    if (!paused) wakeRef.current?.();
   }, [paused]);
 
   useEffect(() => {
@@ -110,18 +148,51 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
     let applied = -1;
     let dirty = true;
     let faded = -1;
-    const onResize = () => {
+
+    // Cached layout metrics — updated on ResizeObserver / resize so apply() and runTape() do zero layout reads.
+    const metrics = {
+      vh: window.innerHeight,
+      box: { left: 0, top: 0, width: 0, height: 0 },
+      tape: { left: 0, top: 0, width: 0, height: 0 },
+      loopWidth: 0,
+      leadWidth: 0,
+      tapeClientWidth: 0,
+    };
+
+    const measure = () => {
+      const pinRect = pin.getBoundingClientRect();
+      metrics.vh = window.innerHeight;
+      if (box.current) {
+        const b = box.current.getBoundingClientRect();
+        metrics.box = { left: b.left - pinRect.left, top: b.top - pinRect.top, width: b.width, height: b.height };
+      }
+      const t = tapeBand.getBoundingClientRect();
+      metrics.tape = { left: t.left - pinRect.left, top: t.top - pinRect.top, width: t.width, height: t.height };
+      metrics.tapeClientWidth = tapeBand.clientWidth;
+      const trackEl = track.current;
+      const first = trackEl?.firstElementChild as HTMLElement | null;
+      const lead = trackEl?.querySelector<HTMLElement>("[data-lead]");
+      metrics.loopWidth = first?.offsetWidth ?? 0;
+      metrics.leadWidth = lead?.offsetWidth ?? 0;
       dirty = true;
       faded = -1;
     };
 
+    const wake = () => {
+      if (!visible || frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
+    wakeRef.current = wake;
+
+    const onResize = () => {
+      measure();
+      wake();
+    };
+
     const apply = (c: number) => {
-      // Read every measure first, then write.
-      const vh = window.innerHeight;
-      const b = box.current?.getBoundingClientRect();
-      const t = tapeBand.getBoundingClientRect();
-      const leadW = track.current?.querySelector<HTMLElement>("[data-lead]")?.offsetWidth ?? 0;
-      if (!b || !b.height) return;
+      const { vh, box: b, tape: t, leadWidth: leadW } = metrics;
+      if (!b.height) return;
 
       const hand = phase(c, CUT.handoff);
       if (pieces.current) {
@@ -194,11 +265,8 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
     // runs it moves left; scrolled back, it glides to the nearest copy's first item.
     const runTape = (c: number, dt: number) => {
       const t = track.current;
-      const first = t?.firstElementChild as HTMLElement | null;
-      const lead = t?.querySelector<HTMLElement>("[data-lead]");
-      if (!t || !first || !lead) return;
-      const loop = first.offsetWidth;
-      if (!loop) return;
+      const loop = metrics.loopWidth;
+      if (!t || !loop) return;
       if (c >= CUT.run) {
         if (!(held.current || hover || focus)) offset = mod(offset + SPEED * dt, loop);
       } else if (offset) {
@@ -206,7 +274,7 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
         const target = r > loop / 2 ? loop : 0;
         offset = Math.abs(r - target) < 0.5 ? 0 : damp(r, target, 0.22, dt);
       }
-      const x = `translate3d(${(tapeBand.clientWidth / 2 - lead.offsetWidth / 2 - loop - offset).toFixed(1)}px, 0, 0)`;
+      const x = `translate3d(${(metrics.tapeClientWidth / 2 - metrics.leadWidth / 2 - loop - offset).toFixed(1)}px, 0, 0)`;
       if (x !== shown) {
         t.style.transform = x;
         shown = x;
@@ -216,7 +284,7 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
     // The print's text steps back as the receipt comes up to fill the screen. Where it sits above the
     // printer (phones, tablets) it goes as the camera closes in on the stamp, which the paper then covers.
     const fadeText = (scene: number) => {
-      const g = Math.max(smooth(phase(cutOf(scene), CUT.grow)), stacked.matches ? smooth(phase(printOf(scene), [0.72, 0.84])) : 0);
+      const g = Math.max(smooth(phase(cutOf(scene), CUT.grow)), stacked.matches ? smooth(phase(printOf(scene), [0.8, 0.9])) : 0);
       if (g === faded) return;
       faded = g;
       pin.style.setProperty("--grow", g.toFixed(4));
@@ -236,29 +304,61 @@ export const CutScene = memo(function CutScene({ sample, layout, tape, store }: 
       }
       if (c >= CUT.bar[0] || offset || dirty) runTape(c, dt);
       dirty = false;
-      if (visible) frame = requestAnimationFrame(tick);
+      const tapeMoving = (c >= CUT.run && !(held.current || hover || focus)) || offset > 0;
+      if (visible && tapeMoving) frame = requestAnimationFrame(tick);
     };
+
+    const onStore = () => {
+      if (!visible) return;
+      const scene = store.get();
+      const c = cutOf(scene);
+      if (c > 0 || applied > 0 || dirty || offset > 0 || faded > 0 || (stacked.matches && printOf(scene) >= 0.78)) {
+        wake();
+      }
+    };
+
+    measure();
+    const ro = new ResizeObserver(onResize);
+    ro.observe(pin);
+    if (box.current) ro.observe(box.current);
+    ro.observe(tapeBand);
+    if (track.current) ro.observe(track.current);
+    void document.fonts?.ready.then(() => {
+      measure();
+      if (visible) wake();
+    });
+
+    const unsub = store.subscribe(onStore);
     const watcher = new IntersectionObserver((entries) => {
       visible = entries.some((e) => e.isIntersecting);
-      if (visible && !frame) {
-        last = performance.now();
-        frame = requestAnimationFrame(tick);
+      if (visible) {
+        measure();
+        wake();
       }
     });
     watcher.observe(el);
     window.addEventListener("resize", onResize);
 
     const enter = () => (hover = true);
-    const leave = () => (hover = false);
+    const leave = () => {
+      hover = false;
+      wake();
+    };
     const focusIn = () => (focus = true);
-    const focusOut = () => (focus = false);
+    const focusOut = () => {
+      focus = false;
+      wake();
+    };
     tapeBand.addEventListener("pointerenter", enter);
     tapeBand.addEventListener("pointerleave", leave);
     tapeBand.addEventListener("focusin", focusIn);
     tapeBand.addEventListener("focusout", focusOut);
     return () => {
+      wakeRef.current = null;
       if (frame) cancelAnimationFrame(frame);
       visible = false;
+      unsub();
+      ro.disconnect();
       watcher.disconnect();
       window.removeEventListener("resize", onResize);
       tapeBand.removeEventListener("pointerenter", enter);

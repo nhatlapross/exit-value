@@ -412,14 +412,16 @@ async function tokenInfo(mint: string): Promise<Sample["info"]> {
 
 async function main() {
   const startedAt = new Date().toISOString();
-  const skipWallets = new Set<string>(EXCLUDED_ACCOUNTS);
+  // Wallets of the earlier samples (what the dataset reports as excluded), plus program accounts never sampled
+  const seenWallets = new Set<string>();
   const skipMints = new Set<string>();
   for (const f of EXCLUDE_FILES) {
     if (!existsSync(f)) throw new Error(`exclude file not found: ${f}`);
     const d = JSON.parse(readFileSync(f, "utf8")) as { wallets?: string[]; observations?: { mint: string }[] };
-    for (const w of d.wallets ?? []) skipWallets.add(w);
+    for (const w of d.wallets ?? []) seenWallets.add(w);
     for (const o of d.observations ?? []) skipMints.add(o.mint);
   }
+  const skipWallets = new Set<string>([...EXCLUDED_ACCOUNTS, ...seenWallets]);
 
   const reused = [...new Set(WALLETS_FROM.flatMap((f) => (JSON.parse(readFileSync(f, "utf8")) as { wallets: string[] }).wallets))].filter((w) => !EXCLUDED_ACCOUNTS.has(w));
   const candidates = WALLETS_FROM.length ? reused : await sampleWallets(skipWallets);
@@ -442,7 +444,7 @@ async function main() {
         rules: RULES,
         walletsScanned: scanned,
         walletsBelowMinimum: skippedSmall,
-        excluded: EXCLUDE_FILES.length ? { files: EXCLUDE_FILES, wallets: skipWallets.size, tokens: skipMints.size } : null,
+        excluded: EXCLUDE_FILES.length ? { files: EXCLUDE_FILES, wallets: seenWallets.size, tokens: skipMints.size } : null,
       },
       sources: {
         inputs:

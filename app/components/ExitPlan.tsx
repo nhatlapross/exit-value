@@ -3,11 +3,13 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { VersionedTransaction } from "@solana/web3.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_FEE } from "@/lib/engine/exit";
 import { buildPlan, DEFAULT_PARTICIPATION, MAX_PARTICIPATION, MIN_PARTICIPATION } from "@/lib/engine/plan";
 import { amount, days, pct, usd } from "@/lib/format";
 import { buildIcs, MAX_PLAN_REMINDERS, planReminders } from "@/lib/ics";
 import type { QuoteResponse, TokenReport } from "@/lib/report-types";
+import { simulateCpmmSlice } from "./report/ExitCurveSparkline";
 import { TokenIcon } from "./TokenIcon";
 
 interface Order {
@@ -52,11 +54,20 @@ function toUi(raw: string, decimals: number): string {
   return frac ? `${int}.${frac}` : int;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+const DRAIN_PRESETS = [0, 25, 50, 75];
+
 export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: TokenReport; quote: QuoteResponse | null; isOwner: boolean; owner: string; onClose: () => void }) {
   const [r, setR] = useState(DEFAULT_PARTICIPATION);
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [copied, setCopied] = useState(false);
+  const [stressOpen, setStressOpen] = useState(false);
+  const [drainPct, setDrainPct] = useState(50);
   const { publicKey, signTransaction } = useWallet();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   const plan = useMemo(
     () => buildPlan({ paperValue: token.poolValueUsd ?? token.paperValue, depthUsd: token.depthUsd ?? 0, capUsd: token.depthCapUsd, volume24hUsd: token.volume24hUsd ?? 0, participation: r, fee: token.fee ?? undefined, feeMeasured: token.feeMeasured, feeFromCurve: token.feeFromCurve }),
@@ -66,12 +77,59 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
   const trancheRaw = g ? scaleRaw(token.amountRaw, g.firstTrancheFraction) : "0";
   const trancheUi = toUi(trancheRaw, token.decimals);
 
+  // Body scroll lock, initial focus, focus restoration, Escape-to-close, and Tab focus trap.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const prevOverflow = document.body.style.overflow;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    closeBtnRef.current?.focus();
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const nodes = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null,
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialogRef.current.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus();
+    };
   }, [onClose]);
 
+  const stressed = useMemo(() => {
+    const depth = token.depthUsd ?? 0;
+    const pos = token.poolValueUsd ?? token.paperValue;
+    if (depth <= 0 || pos <= 0) return null;
+    return simulateCpmmSlice({
+      positionUsd: pos,
+      depthUsd: depth,
+      capUsd: token.depthCapUsd,
+      fee: token.fee ?? DEFAULT_FEE,
+      fraction: 1,
+      lpDrain: drainPct / 100,
+    });
+  }, [token, drainPct]);
 
   async function prepare() {
     if (!publicKey) return;
@@ -149,9 +207,22 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
     }
   }
 
+  const baselineSellNow = plan.sellNow.exitValue;
+  const stressDelta = stressed ? stressed.exitUsd - baselineSellNow : 0;
+
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Exit plan for ${token.symbol}`}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[3px] border border-rule bg-paper p-5 shadow-2xl sm:p-6">
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-6"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Exit plan for ${token.symbol}`}
+    >
+      <div
+        ref={dialogRef}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[3px] border border-rule bg-paper p-5 shadow-2xl sm:p-6"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="label text-ink-3">Exit plan</p>
@@ -160,13 +231,18 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
               {token.symbol} <span className="font-sans text-sm font-normal text-ink-3">· {amount(token.balance)} tokens · paper {usd(token.paperValue)}</span>
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="label rounded-[2px] border border-rule-2 px-2.5 py-1.5 text-ink-2 hover:border-ink hover:text-ink">
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={onClose}
+            className="label rounded-[2px] border border-rule-2 px-2.5 py-1.5 text-ink-2 hover:border-ink hover:text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
+          >
             Close
           </button>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[3px] border border-rule p-4">
+          <div className="rounded-[3px] border border-rule bg-sheet p-4">
             <p className="label text-ink-3">Sell now</p>
             <p className="tabular mt-2 text-2xl font-semibold">{usd(liveNow ?? plan.sellNow.exitValue)}</p>
             <p className="mt-1 text-xs text-ink-3">
@@ -223,13 +299,6 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
           </div>
         )}
 
-        <ul className="mt-5 list-disc space-y-1.5 rounded-[3px] border border-rule bg-sheet py-4 pl-8 pr-4 text-xs leading-relaxed text-ink-2 marker:text-rule-2">
-          {plan.assumptions.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-          {token.lowConfidence && <li className="text-warn">Main pool is concentrated liquidity ({token.mainPoolDex}); the model is low confidence here.</li>}
-        </ul>
-
         <div className="mt-5 border-t border-rule pt-5">
           <h3 className="text-sm font-semibold">Sell the first tranche</h3>
           {!g ? (
@@ -255,15 +324,101 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
               a Blink whose &quot;Sell today&apos;s tranche&quot; button does the same from any Blink-enabled wallet.
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
-              <button type="button" onClick={downloadReminders} className="h-9 rounded-[3px] border border-rule-2 px-3 text-sm hover:border-ink-3">
+              <button type="button" onClick={downloadReminders} className="h-9 rounded-[3px] border border-rule-2 bg-sheet px-3 text-sm hover:border-ink">
                 Add {Math.min(g.tranches - 1, MAX_PLAN_REMINDERS)} daily reminders to my calendar (.ics)
               </button>
-              <button type="button" onClick={copyBlink} className="h-9 rounded-[3px] border border-rule-2 px-3 text-sm hover:border-ink-3">
+              <button type="button" onClick={copyBlink} className="h-9 rounded-[3px] border border-rule-2 bg-sheet px-3 text-sm hover:border-ink">
                 {copied ? "Blink link copied" : "Copy the tranche Blink"}
               </button>
             </div>
           </div>
         )}
+
+        <div className="mt-5 space-y-2.5 border-t border-rule pt-4">
+          {stressed && (
+            <div className="rounded-[2px] border border-rule bg-sheet px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-expanded={stressOpen}
+                  onClick={() => setStressOpen((v) => !v)}
+                  className="flex w-full items-center justify-between text-left font-mono text-[11px] font-medium uppercase tracking-wider text-ink-2 hover:text-ink"
+                >
+                  <span>LP drain stress test</span>
+                  <span className="text-ink-3">{stressOpen ? "Hide −" : "Simulate +"}</span>
+                </button>
+              </div>
+              {stressOpen && (
+                <div className="mt-3 border-t border-rule pt-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="lp-drain-slider" className="text-ink-2">
+                      If LPs pull <span className="tabular font-semibold text-loss">{drainPct}%</span> of current pool depth ({usd(token.depthUsd)}):
+                    </label>
+                    <div className="flex gap-1">
+                      {DRAIN_PRESETS.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setDrainPct(p)}
+                          className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] transition ${
+                            drainPct === p
+                              ? "border-ink bg-ink text-paper"
+                              : "border-rule-2 bg-paper text-ink-2 hover:border-ink hover:text-ink"
+                          }`}
+                        >
+                          {p}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    id="lp-drain-slider"
+                    type="range"
+                    min={0}
+                    max={75}
+                    step={5}
+                    value={drainPct}
+                    onChange={(e) => setDrainPct(Number(e.target.value))}
+                    className="mt-2 w-full accent-ink"
+                  />
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-[2px] border border-rule bg-paper p-2.5 text-[11px]">
+                    <div>
+                      <span className="block text-ink-3">Stressed exit</span>
+                      <span className="tabular font-semibold text-ink">{usd(stressed.exitUsd)}</span>
+                    </div>
+                    <div>
+                      <span className="block text-ink-3">vs baseline model</span>
+                      <span className={`tabular font-semibold ${stressDelta < -0.5 ? "text-loss" : "text-ink-2"}`}>
+                        {stressDelta < -0.01 ? `−${usd(-stressDelta)}` : "$0.00"}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-ink-3">Stressed haircut</span>
+                      <span className={`tabular font-semibold ${stressed.haircut > 0.25 ? "text-loss" : stressed.haircut > 0.05 ? "text-warn" : "text-ink"}`}>
+                        {pct(stressed.haircut)}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[10.5px] text-ink-3">
+                    Constant-product stress estimate scaling depth D and cap by {100 - drainPct}% (zero extra API calls).
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <details className="rounded-[2px] border border-rule bg-sheet px-3.5 py-2.5 text-xs text-ink-2">
+            <summary className="cursor-pointer font-mono text-[11px] font-medium uppercase tracking-wider text-ink-2 hover:text-ink">
+              Model assumptions ({plan.assumptions.length + (token.lowConfidence ? 1 : 0)})
+            </summary>
+            <ul className="mt-2.5 list-disc space-y-1.5 pl-5 leading-relaxed marker:text-rule-2">
+              {plan.assumptions.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+              {token.lowConfidence && <li className="text-warn">Main pool is concentrated liquidity ({token.mainPoolDex}); the model is low confidence here.</li>}
+            </ul>
+          </details>
+        </div>
       </div>
     </div>
   );
@@ -293,7 +448,7 @@ function SignPanel({
           type="button"
           disabled={step.kind === "ordering"}
           onClick={onPrepare}
-          className="h-10 rounded-[3px] bg-ink px-4 text-sm font-semibold text-paper hover:bg-loss disabled:opacity-60"
+          className="h-10 rounded-[3px] bg-ink px-4 text-sm font-semibold text-paper transition hover:bg-ink-2 disabled:opacity-60"
         >
           {step.kind === "ordering" ? "Getting order…" : `Review sale of ${amount(trancheUi)} ${token.symbol}`}
         </button>
@@ -329,7 +484,7 @@ function SignPanel({
             type="button"
             disabled={step.kind !== "review"}
             onClick={() => onSign(o)}
-            className="h-10 rounded-[3px] bg-ink px-4 text-sm font-semibold text-paper hover:bg-loss disabled:opacity-60"
+            className="h-10 rounded-[3px] bg-ink px-4 text-sm font-semibold text-paper transition hover:bg-ink-2 disabled:opacity-60"
           >
             {step.kind === "signing" ? "Approve in your wallet…" : step.kind === "sending" ? "Sending…" : "Sign and send"}
           </button>

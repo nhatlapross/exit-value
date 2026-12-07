@@ -6,6 +6,7 @@ import { isSolanaAddress, shortAddress } from "@/lib/address";
 import { usd } from "@/lib/format";
 import { buildReport } from "@/lib/server/report";
 import { Attribution, Wordmark } from "../../components/ui";
+import { WalletInput } from "../../components/WalletInput";
 import { WalletProviders } from "../../components/WalletProviders";
 import { Report } from "./Report";
 
@@ -47,11 +48,24 @@ export default function WalletPage({ params }: PageProps<"/w/[address]">) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-rule">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" aria-label="Exit Value, home">
-            <Wordmark />
-          </Link>
-          <Attribution />
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-5">
+            <Link href="/" aria-label="Exit Value, home">
+              <Wordmark />
+            </Link>
+            <Link
+              href="/accuracy"
+              className="font-mono text-xs uppercase tracking-wider text-ink-2 underline decoration-rule-2 underline-offset-4 transition hover:text-ink hover:decoration-ink"
+            >
+              Accuracy study
+            </Link>
+          </div>
+          <div className="order-3 w-full sm:order-2 sm:max-w-sm sm:flex-1">
+            <WalletInput compact placeholder="Switch wallet address…" submitLabel="Check" />
+          </div>
+          <div className="order-2 hidden lg:order-3 lg:block">
+            <Attribution />
+          </div>
         </div>
       </header>
       <WalletProviders>

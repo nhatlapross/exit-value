@@ -26,6 +26,7 @@ import type { QuoteResponse, TokenReport, WalletReport } from "@/lib/report-type
 import { ExitPlan } from "../../components/ExitPlan";
 import { Headline } from "../../components/Headline";
 import { QuoteTable } from "../../components/QuoteTable";
+import { ScanPipeline } from "../../components/report/ScanPipeline";
 import { TokenTable } from "../../components/TokenTable";
 import { TokenIcon } from "../../components/TokenIcon";
 import { Attribution, Card } from "../../components/ui";
@@ -93,6 +94,10 @@ export function Report({ address }: { address: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   // ?plan=<mint> opens that token's exit plan once the report has loaded (used by calendar reminders).
   const [planFor, setPlanFor] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("plan")));
+  const [inspectMint, setInspectMint] = useState<{ mint: string; seq: number } | null>(null);
+  const handleInspectToken = useCallback((mint: string) => {
+    setInspectMint((prev) => ({ mint, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
   const closePlan = useCallback(() => {
     setPlanFor(null);
     const url = new URL(window.location.href);
@@ -242,7 +247,7 @@ export function Report({ address }: { address: string }) {
     setReloadKey((k) => k + 1);
   }, []);
 
-  if (state.kind === "loading") return <Loading address={address} />;
+  if (state.kind === "loading") return <ScanPipeline address={address} />;
   if (state.kind === "error") return <ErrorView address={address} message={state.message} onRetry={valid ? reload : undefined} />;
   if (!report || !merged) return null;
 
@@ -250,17 +255,17 @@ export function Report({ address }: { address: string }) {
   const planToken = planFor ? merged.tokens.find((t) => t.address === planFor) ?? null : null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl leading-tight sm:text-4xl">
+          <h1 className="font-display text-2xl leading-tight sm:text-3xl">
             Wallet{" "}
-            <a href={`https://solscan.io/account/${address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[0.6em] font-medium text-ink-2 hover:text-ink" title={address}>
+            <a href={`https://solscan.io/account/${address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[0.62em] font-medium text-ink-2 hover:text-ink" title={address}>
               {shortAddress(address)}
             </a>
           </h1>
-          <p className="mt-1 text-xs text-ink-3">
-            Data fetched {utc(report.fetchedAt)} · {report.totalHoldings} holdings on Solana ·{" "}
+          <p className="mt-0.5 text-[11.5px] text-ink-3">
+            Fetched {utc(report.fetchedAt)} · {report.totalHoldings} holdings on Solana ·{" "}
             <button type="button" onClick={reload} className="underline decoration-rule-2 underline-offset-2 hover:text-ink-2">
               Refresh
             </button>
@@ -293,43 +298,77 @@ export function Report({ address }: { address: string }) {
         </Card>
       ) : (
         <>
-          <Headline totals={merged.totals} quoting={quoting} quotingParts={quotingParts} quotesDone={Object.keys(quotes).length} quotesTotal={report.quoteCandidates.length} />
+          <Headline
+            totals={merged.totals}
+            tokens={merged.tokens}
+            quoting={quoting}
+            quotingParts={quotingParts}
+            quotesDone={Object.keys(quotes).length}
+            quotesTotal={report.quoteCandidates.length}
+            onInspectToken={handleInspectToken}
+            onPlanToken={setPlanFor}
+          />
 
-          {merged.pnl && (
-            <Card className="mt-4 grid gap-4 p-5 sm:grid-cols-3">
-              <div>
-                <p className="label text-ink-3">Paper PnL</p>
-                <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.paper)}</p>
-                <p className="mt-0.5 text-xs text-ink-3">
-                  CoinGecko unrealized PnL, {merged.pnl.n} tracked token{merged.pnl.n === 1 ? "" : "s"}
+          {merged.pnl &&
+            (merged.tokens.length > 0 && merged.pnl.n / merged.tokens.length < 0.25 ? (
+              <Card className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="label text-ink-3">Partial PnL</span>
+                  <span>
+                    Paper{" "}
+                    <span className={`tabular font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}>
+                      {signedUsd(merged.pnl.paper)}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-rule-2">
+                    →
+                  </span>
+                  <span>
+                    Exit{" "}
+                    <span className={`tabular font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}>
+                      {signedUsd(merged.pnl.exit)}
+                    </span>
+                  </span>
+                </div>
+                <span className="text-ink-3">
+                  Only {merged.pnl.n} of {merged.tokens.length} priced tokens have trade history in CoinGecko PnL.
+                </span>
+              </Card>
+            ) : (
+              <Card className="mt-4 grid gap-4 p-5 sm:grid-cols-3">
+                <div>
+                  <p className="label text-ink-3">Paper PnL</p>
+                  <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.paper >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.paper)}</p>
+                  <p className="mt-0.5 text-xs text-ink-3">
+                    CoinGecko unrealized PnL, {merged.pnl.n} tracked token{merged.pnl.n === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <div>
+                  <p className="label text-ink-3">Exit PnL</p>
+                  <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.exit)}</p>
+                  <p className="mt-0.5 text-xs text-ink-3">After the haircut on the same tokens</p>
+                </div>
+                <p className="self-center text-sm text-ink-2">
+                  {merged.pnl.paper > 0 && merged.pnl.exit < 0
+                    ? `Selling now turns a ${usd(merged.pnl.paper)} paper profit into a ${usd(-merged.pnl.exit)} loss.`
+                    : merged.pnl.paper > 0 && merged.pnl.exit < merged.pnl.paper
+                    ? `${pct(1 - merged.pnl.exit / merged.pnl.paper, 0)} of the unrealized profit disappears when the pools absorb the sale.`
+                    : `Covers ${merged.pnl.n} of ${merged.tokens.length} priced tokens; others have no trade history in CoinGecko PnL.`}
                 </p>
-              </div>
-              <div>
-                <p className="label text-ink-3">Exit PnL</p>
-                <p className={`tabular mt-1 text-2xl font-semibold ${merged.pnl.exit >= 0 ? "text-gain" : "text-loss"}`}>{signedUsd(merged.pnl.exit)}</p>
-                <p className="mt-0.5 text-xs text-ink-3">After the haircut on the same tokens</p>
-              </div>
-              <p className="self-center text-sm text-ink-2">
-                {merged.pnl.paper > 0 && merged.pnl.exit < 0
-                  ? `Selling now turns a ${usd(merged.pnl.paper)} paper profit into a ${usd(-merged.pnl.exit)} loss.`
-                  : merged.pnl.paper > 0 && merged.pnl.exit < merged.pnl.paper
-                  ? `${pct(1 - merged.pnl.exit / merged.pnl.paper, 0)} of the unrealized profit disappears when the pools absorb the sale.`
-                  : `Covers ${merged.pnl.n} of ${merged.tokens.length} priced tokens; others have no trade history in CoinGecko PnL.`}
-              </p>
-            </Card>
-          )}
+              </Card>
+            ))}
 
-          <TokenTable tokens={merged.tokens} quotes={quotes} parts={parts} onPlan={setPlanFor} />
+          <TokenTable tokens={merged.tokens} quotes={quotes} parts={parts} onPlan={setPlanFor} focusRequest={inspectMint} />
 
           <QuoteTable candidates={report.quoteCandidates} quotes={quotes} parts={parts} quoting={quoting} errors={merged.errors} medianError={merged.medianError} tokens={merged.tokens} />
 
           {report.unpriced.length > 0 && (
-            <Card className="mt-6 p-5">
-              <h2 className="font-display text-xl text-ink">No price ({report.unpriced.length})</h2>
-              <p className="mt-1 text-xs text-ink-3">CoinGecko returned no price for these tokens. They are left out of the paper total and count as $0.</p>
-              <p className="mt-2 flex flex-wrap gap-2 text-xs text-ink-2">
+            <Card className="mt-4 p-4">
+              <h2 className="font-display text-lg text-ink">No price ({report.unpriced.length})</h2>
+              <p className="mt-0.5 text-xs text-ink-3">CoinGecko returned no price for these tokens. They are left out of the paper total and count as $0.</p>
+              <p className="mt-2 flex flex-wrap gap-1.5 text-xs text-ink-2">
                 {report.unpriced.map((t) => (
-                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded border border-rule px-2 py-1 hover:border-rule-2">
+                  <a key={t.address} href={`https://solscan.io/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded border border-rule px-2 py-0.5 hover:border-rule-2">
                     {t.image && <TokenIcon src={t.image} symbol={t.symbol} size={14} />}
                     {t.symbol || shortAddress(t.address)}
                   </a>
@@ -385,21 +424,6 @@ function ShareButton({ address }: { address: string }) {
     >
       {copied ? "Link copied" : "Share"}
     </button>
-  );
-}
-
-function Loading({ address }: { address: string }) {
-  return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6" aria-busy="true">
-      <p className="text-sm text-ink-2">
-        Reading <span className="font-mono">{shortAddress(address)}</span>: balances, pools and liquidity events from CoinGecko…
-      </p>
-      <div className="mt-6 grid animate-pulse gap-4 sm:grid-cols-2">
-        <div className="h-36 rounded-[3px] bg-sheet" />
-        <div className="h-36 rounded-[3px] bg-sheet" />
-      </div>
-      <div className="mt-6 h-64 animate-pulse rounded-[3px] bg-sheet" />
-    </main>
   );
 }
 

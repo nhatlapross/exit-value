@@ -344,9 +344,6 @@ body {
   aspect-ratio: 1024 / var(--rh);
   translate: -50% calc(-100% * var(--mid));
 }
-.cut-pieces {
-  filter: drop-shadow(0 18px 22px rgb(23 20 15 / 0.22));
-}
 .cut-piece {
   position: absolute;
   inset: 0;
@@ -364,7 +361,6 @@ body {
   width: 56%;
   height: calc(100% * 64 / var(--rh));
   translate: 0 -50%;
-  filter: drop-shadow(0 6px 8px rgb(23 20 15 / 0.45));
   will-change: transform;
 }
 
@@ -400,42 +396,44 @@ body {
   }
 }
 
-/* The statement scene (Statement.tsx sets --q, 0 to 1, over the pinned scroll). Words come out of
-   a blur and rise into place; the card eases back from a slight push-in, then dims on the way out. */
-.statement-scene:not([data-scene]) .statement-pin {
+/* The statement scene (Statement.tsx sets --q, 0 to 1, over the pinned scroll). Words rise and
+   come into full ink using compositor-only opacity + transform; height is reserved in CSS under
+   prefers-reduced-motion: no-preference so hydration never shifts layout. */
+.statement-scene .statement-pin {
   padding-block: 6rem 8rem;
-}
-.statement-scene[data-scene] {
-  height: 260vh;
-  --r: clamp(0, calc((var(--q, 0) - 0.04) / 0.68), 1);
-  --out: clamp(0, calc((var(--q, 0) - 0.86) / 0.14), 1);
-}
-.statement-scene[data-scene] .statement-pin {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  overflow: hidden;
-}
-.statement-scene[data-scene] .statement-card {
-  transform: translateY(calc(var(--out) * -6vh)) scale(calc(1.07 - 0.07 * var(--r)));
-  transform-origin: 25% 50%;
-  opacity: calc(1 - 0.9 * var(--out));
-  filter: blur(calc(var(--out) * 6px));
-}
-.statement-scene[data-scene] .lit-word {
-  --t: clamp(0, calc((var(--r) * (var(--n) + 4) - var(--i)) / 4), 1);
-  display: inline-block;
-  opacity: calc(0.07 + 0.93 * var(--t));
-  filter: blur(calc((1 - var(--t)) * 10px));
-  transform: translateY(calc((1 - var(--t)) * 0.45em));
 }
 /* The rule under the accent is a background, so it is drawn along both lines when the accent wraps:
    one strip, left to right, across the line break. Without the scene it is simply there. */
 .statement-accent {
   background: linear-gradient(currentColor, currentColor) 0 96% / calc(var(--rule, 1) * 100%) 0.055em no-repeat;
 }
-.statement-scene[data-scene] .statement-accent {
-  --rule: clamp(0, calc((var(--r) - 0.62) / 0.2), 1);
+@media (prefers-reduced-motion: no-preference) {
+  .statement-scene {
+    height: 170svh;
+    --r: clamp(0, calc((var(--q, 0) - 0.02) / 0.78), 1);
+    --out: clamp(0, calc((var(--q, 0) - 0.82) / 0.18), 1);
+  }
+  .statement-scene .statement-pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding-block: 0;
+    overflow: hidden;
+  }
+  .statement-scene .statement-card {
+    transform: translateY(calc(var(--out) * -5svh)) scale(calc(1.04 - 0.04 * var(--r)));
+    transform-origin: 25% 50%;
+    opacity: calc(1 - 0.88 * var(--out));
+  }
+  .statement-scene .lit-word {
+    --t: clamp(0, calc((var(--r) * (var(--n) + 4) - var(--i)) / 4), 1);
+    display: inline-block;
+    opacity: calc(0.14 + 0.86 * var(--t));
+    transform: translateY(calc((1 - var(--t)) * 0.35em));
+  }
+  .statement-scene .statement-accent {
+    --rule: clamp(0, calc((var(--r) - 0.58) / 0.24), 1);
+  }
 }
 
 /* Product tour: the screen tilts up into view; in each step the camera pushes in on one part of a
@@ -452,38 +450,61 @@ body {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.6s ease;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
 .tour-layer[data-on] {
   opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s ease, visibility 0s;
 }
 .tour-zoom {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
   transform: translate(calc(var(--z) * var(--tx) * 100%), calc(var(--z) * var(--ty) * 100%)) scale(calc(1 + var(--z) * (var(--s) - 1)));
+  will-change: transform;
+}
+/* Static cutout scrim + focus mark placed inside .tour-zoom in screenshot coordinates: they
+   inherit the GPU transform and animate opacity only (zero layout or shadow repaints). */
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(23 20 15 / 0.22);
+  clip-path: polygon(
+    evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--x1) var(--y1), var(--x2) var(--y1), var(--x2) var(--y2), var(--x1) var(--y2), var(--x1) var(--y1)
+  );
+  opacity: clamp(0, calc(var(--z) * 2.2 - 1.2), 1);
+  pointer-events: none;
 }
 .tour-mark {
-  --k: calc(1 + var(--z) * (var(--s) - 1));
   position: absolute;
-  left: calc((var(--z) * var(--tx) + var(--k) * var(--bx)) * 100%);
-  top: calc((var(--z) * var(--ty) + var(--k) * var(--by)) * 100%);
-  width: calc(var(--k) * var(--bw) * 100%);
-  height: calc(var(--k) * var(--bh) * 100%);
-  border: 2px solid var(--color-loss);
-  box-shadow: 0 0 0 200vmax rgb(23 20 15 / 0.22);
+  left: calc(var(--bx) * 100%);
+  top: calc(var(--by) * 100%);
+  width: calc(var(--bw) * 100%);
+  height: calc(var(--bh) * 100%);
+  border: calc(2px / var(--s, 1)) solid var(--color-loss);
   opacity: clamp(0, calc(var(--z) * 2.2 - 1.2), 1);
   pointer-events: none;
 }
 .tour-tag {
   position: absolute;
-  left: -2px;
+  left: calc(-2px / var(--s, 1));
   bottom: 100%;
-  margin-bottom: 6px;
+  margin-bottom: calc(6px / var(--s, 1));
   padding: 3px 8px;
   white-space: nowrap;
   background: var(--color-loss);
   color: var(--color-sheet);
+  transform: scale(calc(1 / var(--s, 1)));
+  transform-origin: left bottom;
+}
+.tour-mark[data-align="right"] .tour-tag {
+  left: auto;
+  right: calc(-2px / var(--s, 1));
+  transform-origin: right bottom;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -34,6 +34,9 @@ const SRC = {
   rpc: "Solana RPC getMultipleAccounts (mint account)",
 };
 
+const isPricedBalance = (b: CgBalance): boolean => (parseNum(b.price_usd)?.gt(0) ?? false) && (parseNum(b.value_usd)?.gt(0) ?? false);
+const NON_POOL_RISK_FLAGS = new Set(["freezable", "mintable", "price_collapse"]);
+
 function uiBalance(b: CgBalance): string {
   if (b.balance) return b.balance;
   return new Decimal(b.balance_raw || "0").div(new Decimal(10).pow(b.decimals || 0)).toFixed();
@@ -53,9 +56,9 @@ export async function buildReport(address: string): Promise<WalletReport> {
   const balancesAt = new Date().toISOString();
   sources.push({ endpoint: SRC.balances, fetchedAt: balancesAt });
 
-  // Page 1 holds the 100 largest holdings, which always include the 20 analysed in depth.
+  // Page 1 holds the 100 largest holdings, which always include the 40 analysed in depth.
   const page1Priced = bal.balances
-    .filter((b) => b.network === "solana" && parseNum(b.price_usd) && parseNum(b.value_usd))
+    .filter((b) => b.network === "solana" && isPricedBalance(b))
     .sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
   const deepList = page1Priced.filter((b) => !BASE_ASSET_MINTS.has(b.address)).slice(0, DEEP_TOKENS).map((b) => b.address);
   const deepSet = new Set(deepList);
@@ -76,7 +79,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
   const marketP: Promise<Record<string, string>> = holdsBase ? getQuoteAssetPrices().then((m) => Object.fromEntries(m), () => ({})) : Promise.resolve({});
 
   // Page 2 (smaller holdings) and the RPC mint lookups run in parallel with the pool analysis.
-  const splPriced = (rows: CgBalance[]) => rows.filter((b) => b.token_type === "spl" && parseNum(b.price_usd) && parseNum(b.value_usd)).map((b) => b.address);
+  const splPriced = (rows: CgBalance[]) => rows.filter((b) => b.token_type === "spl" && isPricedBalance(b)).map((b) => b.address);
   const auth1P = getMintAuthorities(splPriced(bal.balances)).catch(() => new Map<string, never>());
   const restP = (async () => {
     const extra = bal.total_holdings > 100 ? await getWalletBalancesPage(address, 2).catch(() => null) : null;
@@ -89,7 +92,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
   // that stopped trading would keep the reserve the balances endpoint reports for it.
   const light2P: Promise<Map<string, CgTokenLight>> = restP.then((r) => {
     const more = (r.extra?.balances ?? [])
-      .filter((b) => b.network === "solana" && parseNum(b.price_usd) && parseNum(b.value_usd) && !BASE_ASSET_MINTS.has(b.address) && !deepSet.has(b.address))
+      .filter((b) => b.network === "solana" && isPricedBalance(b) && !BASE_ASSET_MINTS.has(b.address) && !deepSet.has(b.address))
       .sort((a, b) => Number(b.value_usd) - Number(a.value_usd))
       .slice(0, Math.max(0, LIGHT_TOKENS - lightList.length))
       .map((b) => b.address);
@@ -191,7 +194,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
   if (splPriced(all).length && auth.size === 0) warnings.push("Solana RPC did not answer; freeze authority was not checked.");
   if (bal.total_holdings > all.length) warnings.push(`Wallet has ${bal.total_holdings} holdings; the ${all.length} largest by value were analysed.`);
   const rows = all.filter((b) => b.network === "solana");
-  const priced = rows.filter((b) => parseNum(b.price_usd) && parseNum(b.value_usd));
+  const priced = rows.filter(isPricedBalance);
 
   const pnlAt = new Date().toISOString();
   const pnlBy = new Map((pnl?.token_stats ?? []).map((t) => [t.address, t]));
@@ -219,20 +222,25 @@ export async function buildReport(address: string): Promise<WalletReport> {
     const a = auth.get(b.address);
     const poolEvents = eventsByToken.get(b.address) ?? [];
     const covByPool = new Map(poolEvents.map((p) => [p.poolAddress, p.coverage]));
+    const usable = inputs ? exitPools(inputs, b.address) : [];
+    const usableAddrs = new Set(usable.map((p) => p.address));
+    const h24PriceChange = parseNum(b.h24_price_change_percentage)?.toNumber() ?? null;
     const risk =
       exit.paperValue > 0 && exit.level !== "base"
         ? computeRisk({
             paperValue: exit.paperValue,
-            pools: inputs ?? [],
-            poolEvents,
+            pools: usable,
+            poolEvents: poolEvents.filter((e) => usableAddrs.has(e.poolAddress)),
             freezeAuthority: a?.freezeAuthority,
+            mintAuthority: a?.mintAuthority,
+            h24PriceChange,
             now,
           })
         : null;
     // Without pool data we cannot judge volume, so drop the volume-based flags for level-1 tokens.
     // "No trades in 24h" from the model already covers "No volume".
     const quiet = exit.flags.some((f) => f.code === "no_trades");
-    const riskFlags = (risk?.flags ?? []).filter((f) => (pools || f.code === "freezable") && !(quiet && f.code === "slow_exit"));
+    const riskFlags = (risk?.flags ?? []).filter((f) => (pools || NON_POOL_RISK_FLAGS.has(f.code)) && !(quiet && f.code === "slow_exit"));
     const p = pnlBy.get(b.address);
     const paperPnl = p ? parseNum(p.unrealized_pnl_usd) : null;
     const tokenSources: Source[] = [{ endpoint: SRC.balances, fetchedAt: balancesAt }];
@@ -247,7 +255,6 @@ export async function buildReport(address: string): Promise<WalletReport> {
     if (poolEvents.some((e) => e.coverage === "covered")) tokenSources.push({ endpoint: SRC.events, fetchedAt: eventsAt });
     if (a) tokenSources.push({ endpoint: SRC.rpc, fetchedAt: rpcAt });
     if (paperPnl) tokenSources.push({ endpoint: SRC.pnl, fetchedAt: pnlAt });
-    const usable = inputs ? exitPools(inputs, b.address) : [];
     const held = inputs && data?.holders ? longQuietPools(usable, b.address, data.holders) : null;
     const pools2: PoolSummary[] = (inputs ?? []).map((x) => {
       const spent = !usable.includes(x);
@@ -278,7 +285,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
       flags: [...exit.flags, ...riskFlags],
       amountRaw: b.balance_raw,
       decimals: b.decimals,
-      h24PriceChange: parseNum(b.h24_price_change_percentage)?.toNumber() ?? null,
+      h24PriceChange,
       deep: !!pools,
       pools: pools2,
       risk: pools ? risk : null,
@@ -297,7 +304,7 @@ export async function buildReport(address: string): Promise<WalletReport> {
   };
 
   const tokens = priced.map(build);
-  const unpriced = rows.filter((b) => !(parseNum(b.price_usd) && parseNum(b.value_usd))).map(build);
+  const unpriced = rows.filter((b) => !isPricedBalance(b)).map(build);
   tokens.sort((x, y) => y.paperValue - y.exitValue - (x.paperValue - x.exitValue));
 
   if (poolsByToken.size) sources.push({ endpoint: SRC.pools, fetchedAt: poolsAt });

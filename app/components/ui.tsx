@@ -14,8 +14,8 @@ const LEVEL: Record<ConfidenceLevel, { label: string; cls: string; tip: string }
 export function LevelBadge({ level }: { level: ConfidenceLevel }) {
   const l = LEVEL[level];
   return (
-    <span title={l.tip} className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-ink-2">
-      <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 ${l.cls}`} />
+    <span title={l.tip} className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[10.5px] uppercase tracking-wider text-ink-2">
+      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 shrink-0 ${l.cls}`} />
       {l.label}
     </span>
   );
@@ -30,7 +30,7 @@ const SEV: Record<Severity, string> = {
 };
 
 export function FlagChip({ label, severity, onClick, active }: { label: string; severity: Severity; onClick?: () => void; active?: boolean }) {
-  const cls = `inline-flex whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider ${SEV[severity]} ${active ? "ring-1 ring-ink" : ""}`;
+  const cls = `inline-flex whitespace-nowrap rounded-[2px] border px-1.5 py-px font-mono text-[10px] font-medium uppercase leading-4 tracking-wider ${SEV[severity]} ${active ? "ring-1 ring-ink" : ""}`;
   if (!onClick) return <span className={cls}>{label}</span>;
   return (
     <button type="button" onClick={onClick} className={`${cls} hover:brightness-90`}>

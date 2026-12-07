@@ -30,6 +30,7 @@ const SAMPLES = (process.env.NEXT_PUBLIC_SAMPLE_WALLETS ?? "")
 const TAPE_MIN = 1_000;
 
 const SAMPLE_LABELS = ["Long-tail tokens and tokenized stocks", "Memecoin bag with a recent liquidity pull", "Many thin long-tail tokens"];
+const HERO_SAMPLE_LABELS = ["Long-tail & stocks", "Memecoin pull", "Thin long-tail"];
 
 const sample = rawSample as LandingSample;
 const validation = rawValidation as unknown as AccuracyDataset;
@@ -79,6 +80,7 @@ export default function Home() {
   const modelError = (study.model.medianAbs ?? 0) * 100;
   const lost = sample.totals.paperValue - sample.totals.exitValue;
   const recorded = new Date(sample.fetchedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const heroSamples = SAMPLES.length > 0 ? SAMPLES : [sample.address];
 
   return (
     <div className="flex flex-1 flex-col">
@@ -87,11 +89,11 @@ export default function Home() {
       </noscript>
 
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <Link href="/" aria-label="Exit Value, home">
+        <Link href="/" aria-label="Exit Value, home" className="shrink-0">
           <Wordmark />
         </Link>
-        <nav className="label flex items-center gap-5 text-ink-2">
-          <Link href="/accuracy" className="hidden hover:text-ink sm:inline">
+        <nav className="label flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-ink-2 sm:gap-x-5">
+          <Link href="/accuracy" className="whitespace-nowrap hover:text-ink">
             Accuracy study
           </Link>
           <Attribution className="!font-mono !text-[0.6875rem] !tracking-[0.12em]" />
@@ -116,6 +118,20 @@ export default function Home() {
             </p>
             <div className="rise-in mt-8 max-w-xl" style={{ "--d": "800ms" } as CSSProperties}>
               <WalletInput />
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                <span className="label text-ink-3">Try a sample</span>
+                {heroSamples.map((w, i) => (
+                  <Link
+                    key={w}
+                    href={`/w/${w}`}
+                    title={SAMPLE_LABELS[i] ?? `Sample ${i + 1}`}
+                    className="inline-flex items-center gap-1.5 rounded-[2px] border border-rule-2 bg-sheet px-2.5 py-1 text-xs text-ink-2 transition hover:border-ink hover:text-ink"
+                  >
+                    <span className="font-medium text-ink">{HERO_SAMPLE_LABELS[i] ?? `Sample ${i + 1}`}</span>
+                    <span className="font-mono text-[11px] text-ink-3">{shortAddress(w)}</span>
+                  </Link>
+                ))}
+              </div>
               <p className="mt-3 text-sm text-ink-3">
                 No wallet connection needed. Read-only.{" "}
                 <Link href="/accuracy" className="text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink hover:decoration-loss">

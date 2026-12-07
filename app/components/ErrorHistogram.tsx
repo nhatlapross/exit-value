@@ -1,13 +1,14 @@
 import type { HistogramBin } from "@/lib/engine/accuracy";
+import { usd } from "@/lib/format";
 
 /**
  * Signed-error histogram, two series on one count axis: the model estimate (the point)
- * and the naive paper value (the context, in gray). Hover or focus a bin for the counts;
+ * and the naive paper value (the context, in muted rule tone). Hover or focus a bin for the counts;
  * the same numbers are in the table below the chart.
  */
 const SERIES = [
-  { key: "model", label: "Estimate from CoinGecko pool data", color: "#1b6fb0" },
-  { key: "paper", label: "Paper value (price × balance)", color: "#8f8672" },
+  { key: "model", label: "Estimate from CoinGecko pool data", barClass: "bg-note" },
+  { key: "paper", label: "Paper value (price × balance)", barClass: "bg-rule-2" },
 ] as const;
 
 const PLOT_PX = 200;
@@ -20,21 +21,47 @@ function niceMax(n: number): number {
   return 10 * pow;
 }
 
-export function ErrorHistogram({ bins, total }: { bins: HistogramBin[]; total: number }) {
+/** Keep edge-bin tooltips inside the chart bounds horizontally. */
+function tooltipAlign(index: number, count: number): string {
+  if (index <= 1) return "left-0";
+  if (index >= count - 2) return "right-0";
+  return "left-1/2 -translate-x-1/2";
+}
+
+export function ErrorHistogram({
+  bins,
+  total,
+  quotedAtZero = 0,
+  quotedAtZeroUsd,
+}: {
+  bins: HistogramBin[];
+  total: number;
+  /** Quoted positions the model declined to value ($0, −100% error), all of which sit in bins[0]. */
+  quotedAtZero?: number;
+  /** Total Jupiter quote USD for those declined positions, for tooltip context. */
+  quotedAtZeroUsd?: number;
+}) {
   const max = niceMax(Math.max(1, ...bins.flatMap((b) => [b.model, b.paper])));
   const ticks = [max, max / 2, 0];
   const share = (n: number) => (total > 0 ? `${((n / total) * 100).toFixed(0)}%` : "—");
   const tallest = bins.reduce((best, b) => (b.model > best.model ? b : best), bins[0]);
+  const refusedInFirst = bins.length > 0 ? Math.min(bins[0].model, Math.max(0, quotedAtZero)) : 0;
 
   return (
     <div>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
         {SERIES.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
-            <span className="inline-block h-2.5 w-2.5" style={{ background: s.color }} />
+            <span className={`inline-block h-2.5 w-2.5 ${s.barClass}`} />
             {s.label}
           </li>
         ))}
+        {refusedInFirst > 0 && (
+          <li className="flex items-center gap-2">
+            <span className="inline-block h-2.5 w-2.5 bg-loss" />
+            Declined to value (−100%, counted as $0)
+          </li>
+        )}
       </ul>
 
       <div className="mt-2 overflow-x-auto sm:overflow-visible">
@@ -53,43 +80,83 @@ export function ErrorHistogram({ bins, total }: { bins: HistogramBin[]; total: n
                 <div key={t} className={`absolute inset-x-0 h-px ${t === 0 ? "bg-rule-2" : "bg-sheet-2"}`} style={{ top: `${(i / (ticks.length - 1)) * 100}%` }} />
               ))}
               <div className="absolute inset-0 flex">
-                {bins.map((b) => (
-                  <div
-                    key={b.label}
-                    tabIndex={0}
-                    aria-label={`${b.label}: estimate ${b.model} positions, paper value ${b.paper} positions`}
-                    className="group relative flex h-full flex-1 items-end justify-center gap-[2px] rounded-sm outline-none hover:bg-sheet-2/40 focus-visible:bg-sheet-2/40 focus-visible:ring-1 focus-visible:ring-ink-3"
-                  >
-                    {SERIES.map((s) => {
-                      const n = b[s.key];
-                      return (
-                        <div key={s.key} className="relative flex h-full w-6 max-w-[24px] items-end">
-                          {n > 0 && (
-                            <div className="relative w-full rounded-t-[1px] transition group-hover:brightness-90 group-focus-visible:brightness-90" style={{ height: `${(n / max) * 100}%`, minHeight: 2, background: s.color }}>
-                              {/* Direct label on the tallest bin only; the rest are in the tooltip and the table. */}
-                              {b === tallest && <span className="tabular absolute inset-x-0 -translate-y-full pb-0.5 text-center text-[11px] text-ink-2">{n}</span>}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                {bins.map((b, idx) => {
+                  const refused = idx === 0 ? refusedInFirst : 0;
+                  const valuedMiss = Math.max(0, b.model - refused);
+                  const align = tooltipAlign(idx, bins.length);
+
+                  return (
                     <div
-                      role="tooltip"
-                      className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 w-52 -translate-x-1/2 border border-ink bg-sheet p-2.5 hidden text-left text-xs shadow-[3px_3px_0_rgb(23_20_15/0.18)] group-hover:block group-focus-visible:block"
+                      key={b.label}
+                      tabIndex={0}
+                      aria-label={
+                        refused > 0
+                          ? `${b.label}: estimate ${b.model} positions (${valuedMiss} valued misses, ${refused} declined at $0), paper value ${b.paper} positions`
+                          : `${b.label}: estimate ${b.model} positions, paper value ${b.paper} positions`
+                      }
+                      className="group relative flex h-full flex-1 items-end justify-center gap-[2px] rounded-sm outline-none hover:bg-sheet-2/40 focus-visible:bg-sheet-2/40 focus-visible:ring-1 focus-visible:ring-ink-3"
                     >
-                      <p className="text-ink-2">Error {b.label}</p>
-                      {SERIES.map((s) => (
-                        <p key={s.key} className="mt-1 flex items-center gap-2">
-                          <span className="inline-block h-0.5 w-3 rounded-full" style={{ background: s.color }} />
-                          <span className="tabular font-semibold text-ink">
-                            {b[s.key]} ({share(b[s.key])})
-                          </span>
-                          <span className="text-ink-2">{s.key === "model" ? "estimate" : "paper value"}</span>
-                        </p>
-                      ))}
+                      {SERIES.map((s) => {
+                        const n = b[s.key];
+                        const isSplitModel = s.key === "model" && refused > 0;
+                        return (
+                          <div key={s.key} className="relative flex h-full w-6 max-w-[24px] items-end">
+                            {n > 0 &&
+                              (isSplitModel ? (
+                                <div
+                                  className="relative flex w-full flex-col justify-end overflow-hidden rounded-t-[1px] transition group-hover:brightness-90 group-focus-visible:brightness-90"
+                                  style={{ height: `${(n / max) * 100}%`, minHeight: 2 }}
+                                >
+                                  {valuedMiss > 0 && <div className="w-full bg-note" style={{ height: `${(valuedMiss / n) * 100}%` }} />}
+                                  <div className="w-full bg-loss" style={{ height: `${(refused / n) * 100}%`, minHeight: 2 }} />
+                                  {b === tallest && <span className="tabular absolute inset-x-0 -translate-y-full pb-0.5 text-center text-[11px] text-ink-2">{n}</span>}
+                                </div>
+                              ) : (
+                                <div
+                                  className={`relative w-full rounded-t-[1px] transition group-hover:brightness-90 group-focus-visible:brightness-90 ${s.barClass}`}
+                                  style={{ height: `${(n / max) * 100}%`, minHeight: 2 }}
+                                >
+                                  {/* Direct label on the tallest bin only; the rest are in the tooltip and the table. */}
+                                  {b === tallest && <span className="tabular absolute inset-x-0 -translate-y-full pb-0.5 text-center text-[11px] text-ink-2">{n}</span>}
+                                </div>
+                              ))}
+                          </div>
+                        );
+                      })}
+                      {/* On narrow scrollable viewports, keep the tooltip inside the plot so overflow-x-auto never clips it vertically. */}
+                      <div
+                        role="tooltip"
+                        className={`pointer-events-none absolute top-1 z-20 hidden w-56 border border-ink bg-sheet p-2.5 text-left text-xs shadow-[3px_3px_0_rgb(23_20_15/0.18)] group-hover:block group-focus-visible:block sm:bottom-full sm:top-auto sm:mb-1 ${align}`}
+                      >
+                        <p className="text-ink-2">Error {b.label}</p>
+                        {SERIES.map((s) => (
+                          <p key={s.key} className="mt-1 flex items-center gap-2">
+                            <span className={`inline-block h-1 w-3 shrink-0 ${s.barClass}`} />
+                            <span className="tabular font-semibold text-ink">
+                              {b[s.key]} ({share(b[s.key])})
+                            </span>
+                            <span className="text-ink-2">{s.key === "model" ? "estimate" : "paper value"}</span>
+                          </p>
+                        ))}
+                        {refused > 0 && (
+                          <div className="mt-1.5 border-t border-dashed border-rule-2 pt-1.5 text-[11px] leading-snug text-ink-2">
+                            <p className="flex items-center gap-1.5">
+                              <span className="inline-block h-1.5 w-1.5 shrink-0 bg-note" />
+                              <span className="tabular font-medium text-ink">{valuedMiss}</span> valued misses (&lt; −50%)
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1.5">
+                              <span className="inline-block h-1.5 w-1.5 shrink-0 bg-loss" />
+                              <span className="tabular font-medium text-ink">{refused}</span> declined at $0 (−100%)
+                              {quotedAtZeroUsd !== undefined && quotedAtZeroUsd > 0 && (
+                                <span className="text-ink-3">· {usd(quotedAtZeroUsd, { compact: quotedAtZeroUsd >= 100_000 })}</span>
+                              )}
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -119,9 +186,16 @@ export function ErrorHistogram({ bins, total }: { bins: HistogramBin[]; total: n
             </tr>
           </thead>
           <tbody>
-            {bins.map((b) => (
+            {bins.map((b, idx) => (
               <tr key={b.label} className="border-b border-rule">
-                <td className="py-1.5">{b.label}</td>
+                <td className="py-1.5">
+                  {b.label}
+                  {idx === 0 && refusedInFirst > 0 && (
+                    <span className="block text-[11px] text-ink-3">
+                      {b.model - refusedInFirst} valued misses · {refusedInFirst} declined at $0
+                    </span>
+                  )}
+                </td>
                 <td className="tabular py-1.5 text-right text-ink">
                   {b.model} ({share(b.model)})
                 </td>

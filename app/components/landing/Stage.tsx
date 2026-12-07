@@ -47,14 +47,22 @@ export function Stage({ sample, tape, children }: { sample: LandingSample; tape:
   // of scrolling (otherwise it would ride up with the page for the header's height, then stop). It
   // ends with this element, so it lets go exactly when the print section does.
   useLayoutEffect(() => {
+    const rootEl = root.current;
+    const layerEl = layer.current;
+    if (!rootEl || !layerEl) return;
     const place = () => {
-      const el = layer.current;
-      if (!el || !root.current) return;
-      el.style.top = `${-(root.current.getBoundingClientRect().top + window.scrollY)}px`;
+      layerEl.style.top = `${-(rootEl.getBoundingClientRect().top + window.scrollY)}px`;
     };
     place();
+    const ro = new ResizeObserver(place);
+    ro.observe(rootEl);
+    const header = document.querySelector("header");
+    if (header) ro.observe(header);
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, []);
 
   useEffect(() => {

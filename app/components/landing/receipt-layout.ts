@@ -80,7 +80,7 @@ const span = (p: number, from: number, to: number) => clamp01((p - from) / (to -
 /** Share of the receipt out of the printer for a scene progress p. The header is already out when the scene starts. */
 export const printedAt = (layout: ReceiptLayout, p: number) => {
   const hero = layout.heroEnd / layout.height;
-  return hero + (1 - hero) * span(p, 0.04, 0.72);
+  return hero + (1 - hero) * span(p, 0.02, 0.8);
 };
 
 /** How far line i has settled (0 to 1) once `printed` of the receipt is out: it settles just after it clears the slot. */
@@ -93,7 +93,7 @@ export const settledAt = (layout: ReceiptLayout, printed: number, i: number) => 
 export const totalsAt = (layout: ReceiptLayout, printed: number) => span(printed, layout.paperTotal.bottom / layout.height + 0.01, layout.haircut / layout.height + 0.05);
 
 /** The stamp comes down near the end of the scene. */
-export const stampAt = (p: number) => span(p, 0.8, 0.9);
+export const stampAt = (p: number) => span(p, 0.82, 0.94);
 
 /**
  * The strip of totals the cut keeps, as it stands in every layout: its height and the baselines of
@@ -110,28 +110,28 @@ export const STAMP_ANGLE = (-6 * Math.PI) / 180;
  * receipt comes up to fill the screen, the page takes it over, a blade cuts out the totals, and that
  * strip becomes the first item of a tape of real quotes.
  */
-export const PRINT_END = 0.58;
+export const PRINT_END = 0.62;
 export const printOf = (scene: number) => clamp01(scene / PRINT_END);
 export const cutOf = (scene: number) => clamp01((scene - PRINT_END) / (1 - PRINT_END));
 /** The cut's steps, as ranges of c. */
 export const CUT = {
   /** The camera comes round to face the receipt; the paper is pulled straight and fills the screen. */
-  grow: [0, 0.26],
+  grow: [0, 0.28],
   /** The page's own picture of the receipt fades in over the 3D one, then the canvas goes. */
-  handoff: [0.26, 0.31],
-  canvasOut: [0.3, 0.35],
+  handoff: [0.28, 0.34],
+  canvasOut: [0.33, 0.39],
   /** One blade runs across above the totals, a second below them. */
-  blade1: [0.36, 0.43],
-  blade2: [0.42, 0.49],
+  blade1: [0.4, 0.48],
+  blade2: [0.47, 0.55],
   /** The head of the receipt flies up and its foot drops away. */
-  split: [0.49, 0.64],
+  split: [0.55, 0.72],
   /** The strip of totals moves to the middle of the screen... */
-  bar: [0.56, 0.7],
+  bar: [0.63, 0.78],
   /** ...the tape unrolls on both sides of it, and the strip becomes the tape's first item. */
-  unroll: [0.7, 0.82],
-  lead: [0.77, 0.83],
+  unroll: [0.78, 0.91],
+  lead: [0.85, 0.92],
   /** The tape starts to run. */
-  run: 0.84,
+  run: 0.93,
 } as const;
 export const phase = (c: number, [from, to]: readonly [number, number]) => span(c, from, to);
 

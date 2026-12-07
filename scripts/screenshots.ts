@@ -85,12 +85,12 @@ async function main() {
 
   await desktop.goto(`${base}/w/${wallet}`, { waitUntil: "domcontentloaded" });
   await desktop.getByText("Tokens, by dollars lost on exit").waitFor({ timeout: 30_000 });
-  // Wait until the live-quote progress text disappears (all quotes fetched).
-  await desktop.waitForFunction(() => !/Fetching live quotes|Checking whether parts/.test(document.body.innerText), null, { timeout: 150_000 });
+  // Wait until the headline's quote progress chip disappears (all quotes fetched).
+  await desktop.waitForFunction(() => !/Checking partial quotes|Quotes \d+\/\d+/.test(document.body.innerText), null, { timeout: 150_000 });
   await desktop.waitForTimeout(800);
   await desktop.screenshot({ path: `${out}/report.png` });
-  // The two numbers at the top of the report.
-  focus.report = share(await union(desktop, "p.label", "^(paper value|exit value)$", true), { x: 0, y: 0, w: 1360, h: 900 }, 14);
+  // The two numbers at the top of the report (the exit value's label ends in its "?" tip button).
+  focus.report = share(await union(desktop, "p.label", "^(paper value|exit value)\\??$", true), { x: 0, y: 0, w: 1360, h: 900 }, 14);
 
   const quoteCard = desktop.locator("section", { hasText: "Estimate vs live quote" });
   await quoteCard.scrollIntoViewIfNeeded();
@@ -118,6 +118,12 @@ async function main() {
   await ((await planButton.count()) ? planButton : desktop.getByRole("button", { name: "Plan exit" }).first()).click();
   await desktop.getByRole("dialog").waitFor();
   if (!multiDay) await desktop.locator("#participation").fill("15");
+  // Wait for the token's icon in the plan's heading (a new size of it, so a new image request).
+  await desktop
+    .waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('[role="dialog"] img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15_000 })
+    .catch(() => console.warn("The plan's token icon did not load."));
+  // The plan focuses its Close button when it opens; drop the focus ring from the capture.
+  await desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await desktop.waitForTimeout(300);
   const plan = desktop.getByRole("dialog").locator("> div");
   await plan.screenshot({ path: `${out}/exit-plan.png` });

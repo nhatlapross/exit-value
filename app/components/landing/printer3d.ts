@@ -576,7 +576,8 @@ diffuseColor *= ink;`,
 
   /** Renders one frame; returns true if another animation frame is needed. */
   function render(now: number): boolean {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // wake() sets `last` from performance.now(), which can be later than the rAF time of the frame it asks for
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     if (introAt) watchFrameRate((now - last) / 1000, now - introAt);
     last = now;
 
@@ -601,6 +602,9 @@ diffuseColor *= ink;`,
       published = Math.abs(shown - target) < 0.0004 ? target : shown;
       onProgress(published);
     }
+    // The published progress also drives the page's cut and tape after the canvas hands off: keep
+    // animating until it reaches the scroll position, whatever this frame draws.
+    const settling = shown !== target;
     // The section's two parts: the print (p), then the cut (c), whose first step is the pull (g).
     const p = printOf(shown);
     const c = cutOf(shown);
@@ -621,7 +625,7 @@ diffuseColor *= ink;`,
     const out = printed * length;
     const feeding = (out - fed) / Math.max(dt, 1e-3) > 0.01;
     fed = out;
-    if (handed >= 1) return false;
+    if (handed >= 1) return settling;
     bend(out, g);
 
     for (let i = 0; i < layout.rows.length; i++) uniforms.uReveal.value[i] = settledAt(layout, printed, i);
@@ -659,9 +663,9 @@ diffuseColor *= ink;`,
     printer.updateMatrixWorld();
 
     // Framing from cached rects.
-    if (!width) return false;
+    if (!width) return settling;
     const baseBox = cached.print ?? (cached.hero ? { x: cached.hero.x, y: cached.hero.y - scrollY, w: cached.hero.w, h: cached.hero.h } : null);
-    if (!baseBox) return false;
+    if (!baseBox) return settling;
     riseShown = damp(riseShown, rise, 0.09, dt);
     if (Math.abs(riseShown - rise) < 0.0002) riseShown = rise;
     const t = riseShown;

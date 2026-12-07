@@ -1,16 +1,18 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import type { ConfidenceLevel, WalletTotals } from "@/lib/engine/types";
 import { haircutPct, pct, usd } from "@/lib/format";
 import type { TokenReport } from "@/lib/report-types";
+import { ThermalDots } from "./LoadingPrimitives";
 import { InfoTip } from "./report/InfoTip";
-import { Card } from "./ui";
+import { Card, Usd } from "./ui";
 
 const ORDER: { level: ConfidenceLevel; label: string; cls: string }[] = [
-  { level: "live", label: "live quote", cls: "bg-gain" },
-  { level: "pool", label: "pool-level estimate", cls: "bg-note" },
-  { level: "estimated", label: "estimate", cls: "bg-warn" },
-  { level: "base", label: "SOL / USDC / USDT", cls: "bg-rule-2" },
+  { level: "live", label: "Live", cls: "bg-gain" },
+  { level: "pool", label: "Pool", cls: "bg-note" },
+  { level: "estimated", label: "Est.", cls: "bg-warn" },
+  { level: "base", label: "Base", cls: "bg-rule-2" },
 ];
 
 function isTrappedToken(t: TokenReport): boolean {
@@ -84,34 +86,57 @@ export function Headline({
   const trappedWidth = Math.max(0, Math.min(100 - exitWidth - slippageWidth, (trappedLoss / denom) * 100));
 
   const showWaterfall = tokens.length > 0 && (trappedLoss > 0.01 || slippageLoss > 0.01);
+  const recoverable = totals.paperValue > 0 ? totals.exitValue / totals.paperValue : 0;
 
   return (
     <Card className="mt-4 p-4 sm:p-5">
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
+      <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         <div>
           <p className="label text-ink-3">Paper value</p>
-          <p className={`tabular mt-1 text-3xl font-medium text-ink-3 sm:text-4xl ${lost > 0 ? "line-through decoration-loss decoration-2" : ""}`}>{usd(totals.paperValue)}</p>
-          <p className="mt-0.5 text-xs text-ink-3">
-            Price × balance, what wallets show{totals.unpricedCount > 0 ? ` · ${totals.unpricedCount} unpriced left out` : ""}
+          <p className={`tabular mt-1 text-2xl font-medium text-ink-3 sm:text-3xl lg:text-4xl ${lost > 0 ? "line-through decoration-loss decoration-2" : ""}`}>
+            {usd(totals.paperValue)}
+          </p>
+          <p className="mt-1 font-mono text-[11px] text-ink-3">
+            {tokens.length} priced{totals.unpricedCount > 0 ? ` · ${totals.unpricedCount} unpriced` : ""}
           </p>
         </div>
+
         <div>
           <p className="label text-ink-3">
             Exit value
             <InfoTip label="Exit value" term="exitValue" align="left" />
           </p>
-          <p className="tabular mt-1 text-3xl font-semibold text-ink sm:text-4xl">{usd(totals.exitValue)}</p>
-          {lost >= 0 ? (
-            <p className="mt-0.5 text-xs text-ink-2">
-              <span className="tabular font-semibold text-loss">−{usd(lost)}</span> ({pct(totals.haircut)} haircut
-              <InfoTip label="Haircut" term="haircut" />) if you sold everything now
-            </p>
-          ) : (
-            <p className="mt-0.5 text-xs text-ink-2">
-              <span className="tabular font-medium text-note">+{usd(-lost)}</span> ({haircutPct(totals.haircut)}
-              <InfoTip label="Haircut" term="haircut" />) above paper value (Jupiter quote above lagging CoinGecko price)
-            </p>
-          )}
+          <p className="tabular mt-1 text-2xl font-semibold text-ink sm:text-3xl lg:text-4xl">{usd(totals.exitValue)}</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-3">Net USDC now</p>
+        </div>
+
+        <div className="lg:border-l lg:border-rule lg:pl-6">
+          <p className="label text-ink-3">
+            Haircut
+            <InfoTip label="Haircut" term="haircut" />
+          </p>
+          <p className={`tabular mt-1 text-2xl font-semibold sm:text-3xl lg:text-4xl ${lost > 0 ? "text-loss" : lost < 0 ? "text-note" : "text-ink"}`}>
+            {lost > 0 ? `−${pct(totals.haircut)}` : haircutPct(totals.haircut)}
+          </p>
+          <p className={`tabular mt-1 font-mono text-[11px] font-medium ${lost > 0 ? "text-loss" : lost < 0 ? "text-note" : "text-ink-3"}`}>
+            {lost >= 0 ? (
+              <>
+                −<Usd value={lost} compact />
+              </>
+            ) : (
+              <>
+                +<Usd value={-lost} compact />
+              </>
+            )}
+          </p>
+        </div>
+
+        <div className="lg:border-l lg:border-rule lg:pl-6">
+          <p className="label text-ink-3">Recoverable</p>
+          <p className="tabular mt-1 text-2xl font-semibold text-ink sm:text-3xl lg:text-4xl">{pct(recoverable)}</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-3">
+            {trappedCount > 0 ? `${trappedCount} trapped` : "Of paper value"}
+          </p>
         </div>
       </div>
 
@@ -147,8 +172,10 @@ export function Headline({
         {showWaterfall && (
           <dl className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-[2px] border border-rule bg-paper/70 px-3 py-2 sm:grid-cols-4">
             <div>
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">Paper value</dt>
-              <dd className="tabular text-[13px] font-medium text-ink-2">{usd(totals.paperValue)}</dd>
+              <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">Paper</dt>
+              <dd className="tabular text-[13px] font-medium text-ink-2">
+                <Usd value={totals.paperValue} compact />
+              </dd>
             </div>
             <div>
               <dt className="flex items-center font-mono text-[10px] uppercase tracking-wider text-loss">
@@ -157,7 +184,13 @@ export function Headline({
                 <InfoTip label="Trapped / No-route loss" term="trapped" />
               </dt>
               <dd className="tabular text-[13px] font-semibold text-loss">
-                {trappedLoss > 0 ? `−${usd(trappedLoss)}` : "$0.00"}
+                {trappedLoss > 0 ? (
+                  <>
+                    −<Usd value={trappedLoss} compact />
+                  </>
+                ) : (
+                  "$0.00"
+                )}
                 {trappedCount > 0 && <span className="ml-1 font-sans text-[10.5px] font-normal text-ink-3">({trappedCount})</span>}
               </dd>
             </div>
@@ -168,7 +201,13 @@ export function Headline({
                 <InfoTip label="Slippage / Thin-pool loss" term="slippage" />
               </dt>
               <dd className="tabular text-[13px] font-semibold text-warn">
-                {slippageLoss > 0 ? `−${usd(slippageLoss)}` : "$0.00"}
+                {slippageLoss > 0 ? (
+                  <>
+                    −<Usd value={slippageLoss} compact />
+                  </>
+                ) : (
+                  "$0.00"
+                )}
                 {slippageCount > 0 && <span className="ml-1 font-sans text-[10.5px] font-normal text-ink-3">({slippageCount})</span>}
               </dd>
             </div>
@@ -178,9 +217,11 @@ export function Headline({
                 Net exit
               </dt>
               <dd className="tabular text-[13px] font-semibold text-ink">
-                {usd(totals.exitValue)}
+                <Usd value={totals.exitValue} compact />
                 {positiveSpread > 1 && (
-                  <span className="ml-1.5 font-sans text-[10px] font-normal text-note">(+{usd(positiveSpread)} spread)</span>
+                  <span className="ml-1.5 font-sans text-[10px] font-normal text-note">
+                    (+<Usd value={positiveSpread} compact />)
+                  </span>
                 )}
               </dd>
             </div>
@@ -191,11 +232,11 @@ export function Headline({
       {topBleeder && (onInspectToken || onPlanToken) && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-rule-2 bg-paper px-3 py-1.5 text-xs">
           <p className="text-ink-2">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-loss">Largest haircut</span>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-loss">Top loss</span>
             <span className="mx-1.5 text-rule-2">|</span>
             <span className="font-semibold text-ink">{topBleeder.symbol}</span>{" "}
             <span className="tabular text-loss">
-              −{usd(Math.max(0, topBleeder.paperValue - topBleeder.exitValue))} ({haircutPct(topBleeder.haircut)})
+              −<Usd value={Math.max(0, topBleeder.paperValue - topBleeder.exitValue)} compact /> ({haircutPct(topBleeder.haircut)})
             </span>
             {topBleeder.flags[0] ? <span className="text-ink-3"> · {topBleeder.flags[0].label}</span> : null}
           </p>
@@ -238,11 +279,21 @@ export function Headline({
               <span className="tabular">{pct(totals.shareByLevel[o.level] ?? 0, 0)}</span> {o.label}
             </li>
           ))}
-          {quoting && (
-            <li className="font-mono text-[10.5px] text-gain">
-              {quotingParts ? "Checking partial quotes…" : `Quotes ${quotesDone}/${quotesTotal}…`}
-            </li>
-          )}
+          <AnimatePresence initial={false}>
+            {quoting && (
+              <motion.li
+                key="live-quoting"
+                initial={{ opacity: 0, x: 6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -4 }}
+                transition={{ duration: 0.2 }}
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-gain/30 bg-gain-wash/60 px-2 py-0.5 font-mono text-[10.5px] text-gain"
+              >
+                <ThermalDots className="text-gain" />
+                <span>{quotingParts ? "Checking partial quotes" : `Quotes ${quotesDone}/${quotesTotal}`}</span>
+              </motion.li>
+            )}
+          </AnimatePresence>
         </ul>
       </div>
     </Card>

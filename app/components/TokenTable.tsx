@@ -11,7 +11,7 @@ import { MiniImpactSparkline, WhatIfExitCurve } from "./report/ExitCurveSparklin
 import { InfoTip } from "./report/InfoTip";
 import { SwapRouteDiagram } from "./report/SwapRouteDiagram";
 import { TokenIcon } from "./TokenIcon";
-import { Card, FlagChip, LevelBadge } from "./ui";
+import { Card, FlagChip, LevelBadge, Usd } from "./ui";
 
 const PAGE = 25;
 
@@ -141,7 +141,7 @@ export function TokenTable({
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 pt-3.5">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h2 className="font-display text-xl leading-tight">Tokens, {sortSubtitle}</h2>
-          <p className="text-[11px] text-ink-3">Click a row for pools, simulator, risks &amp; sources.</p>
+          <p className="font-mono text-[11px] text-ink-3">Click row for details</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
@@ -288,8 +288,12 @@ export function TokenTable({
                           </div>
                         </div>
                       </td>
-                      <td className="tabular px-2.5 py-2 text-right text-ink-2">{usd(t.paperValue)}</td>
-                      <td className="tabular px-2.5 py-2 text-right font-medium text-ink">{usd(t.exitValue)}</td>
+                      <td className="tabular px-2.5 py-2 text-right text-ink-2">
+                        <Usd value={t.paperValue} compact />
+                      </td>
+                      <td className="tabular px-2.5 py-2 text-right font-medium text-ink">
+                        <Usd value={t.exitValue} compact />
+                      </td>
                       <td className={`tabular px-2.5 py-2 text-right font-medium ${t.haircut > 0.25 ? "text-loss" : t.haircut > 0.05 ? "text-warn" : t.haircut < -0.05 ? "text-note" : "text-ink-2"}`}>
                         {haircutPct(t.haircut)}
                       </td>
@@ -336,9 +340,8 @@ export function TokenTable({
           </tbody>
         </table>
       </div>
-      <p className="px-4 py-2.5 text-[11px] leading-relaxed text-ink-3">
-        Exit is a live Jupiter quote where one exists, otherwise the estimate from the token&apos;s pools. Haircut is 1 − exit ÷ paper; a plus sign means the quote is above paper value. Days to
-        exit is paper value ÷ 10% of the pools&apos; 24h volume.
+      <p className="px-4 py-2 font-mono text-[10.5px] text-ink-3">
+        Exit = Jupiter live quote or pool-depth estimate · Haircut = 1 − exit ÷ paper · Days = paper ÷ 10% 24h vol.
       </p>
       {filtered.length > PAGE && (
         <div className="border-t border-rule px-4 py-2 text-center">
@@ -506,8 +509,7 @@ function TokenDetails({ t, quote, parts }: { t: TokenReport; quote?: QuoteRespon
         </div>
         {!t.deep && (
           <p className="mt-1.5 text-ink-3">
-            Not analysed at pool level (only the wallet&apos;s largest tokens are). Uses wallet-level reserve
-            {t.sources.some((s) => s.endpoint.includes("/tokens/multi/")) ? ", a fresh price, and 24h trade activity." : "."}
+            Wallet-level reserve estimate{t.sources.some((s) => s.endpoint.includes("/tokens/multi/")) ? " + fresh price & 24h volume." : "."}
           </p>
         )}
         {t.deep && t.pools.length === 0 && <p className="mt-1.5 text-ink-3">CoinGecko lists no pools for this token.</p>}

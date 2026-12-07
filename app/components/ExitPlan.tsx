@@ -245,11 +245,11 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
           <div className="rounded-[3px] border border-rule bg-sheet p-4">
             <p className="label text-ink-3">Sell now</p>
             <p className="tabular mt-2 text-2xl font-semibold">{usd(liveNow ?? plan.sellNow.exitValue)}</p>
-            <p className="mt-1 text-xs text-ink-3">
-              {liveNow !== null ? `Live Jupiter quote · model ${usd(plan.sellNow.exitValue)}` : `Model estimate · price impact ${pct(plan.sellNow.priceImpact)}`}
+            <p className="mt-1 font-mono text-[11px] text-ink-3">
+              {liveNow !== null ? `Live quote · model ${usd(plan.sellNow.exitValue, { compact: true })}` : `Model · impact ${pct(plan.sellNow.priceImpact)}`}
             </p>
             {/* The full balance sells worse than a part of it: say so where the user is about to decide. */}
-            {partSale && <p className="mt-2 text-xs leading-relaxed text-warn">{partSale.detail}</p>}
+            {partSale && <p className="mt-2 text-xs leading-snug text-warn">{partSale.detail}</p>}
           </div>
           <div className="rounded-[3px] border border-gain/30 bg-gain-wash p-4">
             <p className="label text-ink-3">Sell gradually</p>
@@ -259,14 +259,14 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
                   {/* One tranche is the same single sale as "Sell now", so it shows the same number. */}
                   {g.tranches === 1 ? usd(liveNow ?? g.lowerBound) : `${usd(g.lowerBound)} – ${usd(g.upperBound)}`}
                 </p>
-                <p className="mt-1 text-xs text-ink-3">
+                <p className="mt-1 font-mono text-[11px] text-ink-3">
                   {g.tranches === 1
-                    ? `One day of ${pct(r, 0)} volume covers the whole position, so this equals selling now.`
-                    : `${g.tranches} tranches of ${usd(g.trancheUsd)} · ${days(g.daysToExit)}${liveNow !== null ? ` · model range; the model values selling now at ${usd(plan.sellNow.exitValue)}` : ""}`}
+                    ? `1 tranche (${pct(r, 0)} vol) · equals selling now`
+                    : `${g.tranches} × ${usd(g.trancheUsd, { compact: true })} · ${days(g.daysToExit)}`}
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-sm text-ink-2">No 24h volume data, so no volume-based plan.</p>
+              <p className="mt-2 text-sm text-ink-2">No 24h volume data.</p>
             )}
           </div>
         </div>
@@ -274,7 +274,7 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
         {g && (
           <div className="mt-5">
             <label htmlFor="participation" className="flex items-center justify-between text-sm text-ink-2">
-              <span>Share of the token&apos;s daily volume sold per day</span>
+              <span>Daily volume share</span>
               <span className="tabular font-semibold text-gain">{pct(r, 0)}</span>
             </label>
             <input
@@ -313,22 +313,21 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
           ) : (
             <SignPanel step={step} token={token} trancheUi={trancheUi} trancheUsd={g.trancheUsd} onPrepare={prepare} onSign={signAndSend} onReset={() => setStep({ kind: "idle" })} />
           )}
-          <p className="mt-3 text-[11px] text-ink-3">You sign in your own wallet. Exit Value never holds keys or funds. Not financial advice.</p>
+          <p className="mt-3 font-mono text-[10.5px] text-ink-3">Self-custody · You sign every tx · Not financial advice.</p>
         </div>
 
         {g && g.tranches > 1 && (
           <div className="mt-5 border-t border-rule pt-5">
-            <h3 className="text-sm font-semibold">Follow the plan on the other {g.tranches - 1} days</h3>
-            <p className="mt-1 text-xs leading-relaxed text-ink-2">
-              Nothing is scheduled on-chain and nothing sells by itself: each day you sign that day&apos;s tranche, sized from that day&apos;s 24h volume. The reminders link back to this plan and to
-              a Blink whose &quot;Sell today&apos;s tranche&quot; button does the same from any Blink-enabled wallet.
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-sm font-semibold">Remaining {g.tranches - 1} days</h3>
+              <span className="font-mono text-[10.5px] text-ink-3">Manual daily signing · no auto-sell</span>
+            </div>
             <div className="mt-3 flex flex-wrap gap-3">
               <button type="button" onClick={downloadReminders} className="h-9 rounded-[3px] border border-rule-2 bg-sheet px-3 text-sm hover:border-ink">
-                Add {Math.min(g.tranches - 1, MAX_PLAN_REMINDERS)} daily reminders to my calendar (.ics)
+                Calendar reminders (.ics · {Math.min(g.tranches - 1, MAX_PLAN_REMINDERS)}d)
               </button>
               <button type="button" onClick={copyBlink} className="h-9 rounded-[3px] border border-rule-2 bg-sheet px-3 text-sm hover:border-ink">
-                {copied ? "Blink link copied" : "Copy the tranche Blink"}
+                {copied ? "Blink copied" : "Copy tranche Blink"}
               </button>
             </div>
           </div>
@@ -399,8 +398,8 @@ export function ExitPlan({ token, quote, isOwner, owner, onClose }: { token: Tok
                       </span>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-[10.5px] text-ink-3">
-                    Constant-product stress estimate scaling depth D and cap by {100 - drainPct}% (zero extra API calls).
+                  <p className="mt-1.5 font-mono text-[10px] text-ink-3">
+                    Depth &amp; cap scaled to {100 - drainPct}% (local simulation).
                   </p>
                 </div>
               )}

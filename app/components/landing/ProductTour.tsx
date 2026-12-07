@@ -22,18 +22,18 @@ export interface TourFocus {
 const STEPS = [
   {
     title: "The receipt",
-    body: "Paper value next to exit value for the whole wallet and for each of up to 200 holdings, sorted by dollars lost. Every line names its source: a live quote, the token's pools, or the wallet endpoint.",
-    tag: "Paper value, struck. Exit value, what the pools pay.",
+    body: "Paper vs. exit value across up to 200 tokens, sorted by dollars lost.",
+    tag: "Paper value vs. exit value",
   },
   {
     title: "The warnings",
-    body: "Flags a wallet never shows: liquidity pulled this week, a pool nobody traded in for a day, a token that can be frozen, a balance too large for any single order.",
-    tag: "What the wallet does not tell you",
+    body: "Hidden risks: pulled liquidity, dead pools, freeze authority, oversized bags.",
+    tag: "Flags wallets hide",
   },
   {
     title: "The exit",
-    body: "Connect the wallet to compare selling now with selling over days, see the minimum USDC before signing, and sign the first sale yourself. The other days come as calendar reminders and a Blink.",
-    tag: "Sell now, or a little each day",
+    body: "Compare instant vs. multi-day exits, sign in your wallet, export reminders.",
+    tag: "Sell now or over days",
   },
 ];
 
@@ -210,9 +210,9 @@ export function ProductTour({ screens, focus, wallet }: { screens: TourScreens; 
               </div>
             </div>
             <figcaption className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-ink-3">
-              <span>Screens from the live report of the sample wallet.</span>
+              <span>Live sample wallet report.</span>
               <Link href={`/w/${wallet}`} className="text-ink-2 underline decoration-rule-2 underline-offset-4 hover:text-ink hover:decoration-loss">
-                Open it
+                Open report →
               </Link>
             </figcaption>
           </figure>

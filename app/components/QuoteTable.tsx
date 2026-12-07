@@ -1,10 +1,14 @@
+"use client";
+
+import { motion } from "motion/react";
 import Link from "next/link";
-import { pct, signedPct, usd, utc } from "@/lib/format";
+import { pct, signedPct, utc } from "@/lib/format";
 import { bestOrder, type PartQuote } from "@/lib/engine/partial";
 import type { QuoteResponse, TokenReport, WalletReport } from "@/lib/report-types";
+import { ReceiptShimmer, ThermalDots } from "./LoadingPrimitives";
 import { SwapRouteDiagram } from "./report/SwapRouteDiagram";
 import { TokenIcon } from "./TokenIcon";
-import { Card } from "./ui";
+import { Card, Usd } from "./ui";
 
 export function QuoteTable({
   candidates,
@@ -29,20 +33,17 @@ export function QuoteTable({
   return (
     <Card className="mt-4 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 pt-3.5">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <h2 className="font-display text-xl leading-tight">Estimate vs live quote</h2>
-          <p className="text-[11px] text-ink-3">Checked against real executable Jupiter prices.</p>
-        </div>
+        <h2 className="font-display text-xl leading-tight">Estimate vs live quote</h2>
         <div className="flex items-baseline gap-2 text-right">
           <p className="text-[10.5px] uppercase tracking-wider text-ink-3">Median abs error</p>
           <p className={`tabular text-lg font-semibold ${medianError === null ? "text-ink-3" : medianError > 0.2 ? "text-loss" : "text-ink"}`}>
-            {medianError === null ? (quoting ? "…" : "—") : pct(medianError)}
+            {medianError === null ? (quoting ? <ThermalDots className="text-gain" /> : "—") : pct(medianError)}
           </p>
         </div>
       </div>
       {medianError !== null && medianError > 0.2 && (
         <p className="mx-4 mt-2.5 rounded-[3px] border border-loss/30 bg-loss-wash px-3 py-1.5 text-xs text-loss">
-          The model is off by more than 20% for this wallet. Treat estimates as low confidence; the total uses live quotes where they exist.
+          Model error &gt; 20% on this wallet — totals use live quotes where available.
         </p>
       )}
       <div className="mt-3 overflow-x-auto">
@@ -73,21 +74,31 @@ export function QuoteTable({
                       {c.symbol}
                     </span>
                   </td>
-                  <td className="tabular px-2.5 py-1.5 text-right text-ink-2">{usd(t?.paperValue)}</td>
                   <td className="tabular px-2.5 py-1.5 text-right text-ink-2">
-                    {c.estimate > 0 ? usd(c.estimate) : <span className="text-ink-3" title="The model does not value this token (its pools have not traded recently, or there is no liquidity data). The live quote decides.">Not estimated</span>}
+                    <Usd value={t?.paperValue} compact />
+                  </td>
+                  <td className="tabular px-2.5 py-1.5 text-right text-ink-2">
+                    {c.estimate > 0 ? <Usd value={c.estimate} compact /> : <span className="text-ink-3" title="No active pool data; live quote decides.">—</span>}
                   </td>
                   <td className="tabular px-2.5 py-1.5 text-right font-medium" title={q ? `Fetched ${utc(q.source.fetchedAt)}` : undefined}>
                     {!q ? (
-                      <span className="text-ink-3">{quoting ? "…" : "—"}</span>
+                      quoting ? (
+                        <ReceiptShimmer className="ml-auto h-4 w-16" />
+                      ) : (
+                        <span className="text-ink-3">—</span>
+                      )
                     ) : q.status === "ok" ? (
-                      <span className="text-gain">{usd(q.quoteUsd)}</span>
+                      <motion.span initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="inline-block">
+                        <Usd value={q.quoteUsd} compact className="text-gain" />
+                      </motion.span>
                     ) : q.status === "no_route" ? (
-                      <span className="text-warn">No route</span>
+                      <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="text-warn">
+                        No route
+                      </motion.span>
                     ) : null}
                     {part && (
-                      <span className="block text-[11px] font-normal text-warn" title="A part of the balance pays at least as much as all of it. The exit value counts this one order.">
-                        {pct(part.fraction, 0)} of it: {usd(part.usd)}
+                      <span className="block text-[11px] font-normal text-warn" title="Best single partial order.">
+                        {pct(part.fraction, 0)}: <Usd value={part.usd} compact />
                       </span>
                     )}
                     {!q || q.status === "ok" || q.status === "no_route" ? null : (
@@ -109,12 +120,10 @@ export function QuoteTable({
           </tbody>
         </table>
       </div>
-      <p className="px-4 py-2.5 text-[11px] leading-relaxed text-ink-3">
-        Jupiter Swap API V2 quotes for selling the full balance into USDC, no wallet needed: the largest positions, smaller ones worth at least 1% of the exit value, and tokens whose pools did
-        not trade in 24 hours. Error is (estimate − quote) ÷ quote; above zero, the model was too optimistic. Jupiter&apos;s own fee ({quotes[candidates[0].address]?.feeBps ?? 10} bps on these
-        quotes) is in the quote but not in the model.{" "}
+      <p className="px-4 py-2 font-mono text-[10.5px] text-ink-3">
+        Jupiter USDC quotes (incl. {quotes[candidates[0].address]?.feeBps ?? 10} bps fee) · Error = (est − quote) ÷ quote.{" "}
         <Link href="/accuracy" className="text-ink-2 underline decoration-rule-2 underline-offset-2 hover:text-ink">
-          How the estimate did across many wallets
+          Accuracy study →
         </Link>
       </p>
     </Card>

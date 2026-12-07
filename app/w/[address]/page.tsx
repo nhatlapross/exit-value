@@ -6,6 +6,7 @@ import { isSolanaAddress, shortAddress } from "@/lib/address";
 import { usd } from "@/lib/format";
 import { buildReport } from "@/lib/server/report";
 import { Attribution, Wordmark } from "../../components/ui";
+import { ReceiptRouteLoader } from "../../components/LoadingPrimitives";
 import { WalletInput } from "../../components/WalletInput";
 import { WalletProviders } from "../../components/WalletProviders";
 import { Report } from "./Report";
@@ -60,8 +61,8 @@ export default function WalletPage({ params }: PageProps<"/w/[address]">) {
               Accuracy study
             </Link>
           </div>
-          <div className="order-3 w-full sm:order-2 sm:max-w-sm sm:flex-1">
-            <WalletInput compact placeholder="Switch wallet address…" submitLabel="Check" />
+          <div className="order-3 w-full sm:order-2 sm:max-w-md sm:flex-1">
+            <WalletInput compact showSamples placeholder="Switch wallet address…" submitLabel="Check" />
           </div>
           <div className="order-2 hidden lg:order-3 lg:block">
             <Attribution />
@@ -81,13 +82,5 @@ export default function WalletPage({ params }: PageProps<"/w/[address]">) {
 }
 
 function ReportSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl animate-pulse px-4 py-10 sm:px-6">
-      <div className="h-6 w-64 rounded bg-sheet-2" />
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        <div className="h-36 rounded-[3px] bg-sheet" />
-        <div className="h-36 rounded-[3px] bg-sheet" />
-      </div>
-    </div>
-  );
+  return <ReceiptRouteLoader label="Preparing exit receipt" compact />;
 }

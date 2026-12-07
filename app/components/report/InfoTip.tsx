@@ -3,11 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 export const TERM_DEFINITIONS = {
-  haircut: "The share of paper value lost when selling into live pools: 1 − (exit value ÷ paper value). A plus sign means Jupiter quotes above CoinGecko's spot price.",
-  exitValue: "Estimated USDC received if you sold the full balance right now, using live Jupiter quotes where available and constant-product pool depth otherwise.",
-  daysToExit: "Roughly how many days it takes to exit at 10% of the pools' 24h trading volume: paper value ÷ (10% × 24h volume).",
-  trapped: "Paper value in tokens that have no executable route, zero liquidity, or no active market ($0 exit value).",
-  slippage: "Paper value lost to price impact and swap fees when selling into thin pools that still have a market.",
+  haircut: "Share lost on exit: 1 − (exit ÷ paper). Plus sign means quote > spot.",
+  exitValue: "Net USDC from selling now (live Jupiter quotes or pool-depth model).",
+  daysToExit: "Estimated days to exit at 10% of 24h pool volume.",
+  trapped: "Paper value in tokens with no route or zero liquidity ($0 exit).",
+  slippage: "Value lost to price impact and fees in thin pools.",
 } as const;
 
 export type TermKey = keyof typeof TERM_DEFINITIONS;

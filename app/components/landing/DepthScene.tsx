@@ -169,9 +169,8 @@ export function DepthScene() {
             <h2 className="font-display mt-2 text-balance text-3xl leading-[1.02] text-ink sm:mt-3 sm:text-5xl lg:text-[3.4rem]">
               A price is for one token. <em className="lg:block">A sale walks down the pool.</em>
             </h2>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-2 sm:mt-5 sm:text-base">
-              A pool holds two piles. Every token you bring pushes the price of the next one down, so each slice of a sale is paid less than the one before. Sell{" "}
-              <span className="tabular text-ink">V</span> dollars into a pool <span className="tabular text-ink">D</span> dollars deep and it pays
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-2 sm:mt-4 sm:text-base">
+              Every token sold pushes the next price down. Sell <span className="tabular text-ink">V</span> into depth <span className="tabular text-ink">D</span>:
             </p>
             <div className="tabular mt-3 inline-block border border-ink bg-sheet px-3 py-2 text-sm text-ink">
               <p>V · D ÷ (D + V), less the pool&apos;s fee</p>
@@ -202,7 +201,7 @@ export function DepthScene() {
                 </dd>
               </div>
             </dl>
-            <p className="mt-3 text-xs text-ink-3">An example pool {usd(DEPTH)} deep, before its fee. In a report, D is measured for each token from CoinGecko pool data.</p>
+            <p className="mt-3 font-mono text-[11px] text-ink-3">Example {k(DEPTH)} pool, pre-fee · D measured per token from CoinGecko.</p>
           </div>
 
           <figure className="depth-card relative overflow-hidden bg-ink p-3 text-paper sm:p-6">

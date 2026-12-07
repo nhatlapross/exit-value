@@ -12,9 +12,9 @@ export function usd(n: number | null | undefined, opts: { compact?: boolean } = 
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 }
 
-export function signedUsd(n: number | null | undefined): string {
+export function signedUsd(n: number | null | undefined, opts: { compact?: boolean } = {}): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "—";
-  return (n > 0 ? "+" : n < 0 ? "−" : "") + usd(Math.abs(n));
+  return (n > 0 ? "+" : n < 0 ? "−" : "") + usd(Math.abs(n), opts);
 }
 
 export function pct(n: number | null | undefined, digits = 1): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorPct, haircutPct, usd } from "./format";
+import { errorPct, haircutPct, signedUsd, usd } from "./format";
 
 describe("usd", () => {
   it("keeps the usual precision for ordinary amounts", () => {
@@ -8,6 +8,12 @@ describe("usd", () => {
     expect(usd(0.0017)).toBe("$0.0017");
     expect(usd(0)).toBe("$0.00");
     expect(usd(null)).toBe("—");
+  });
+  it("formats compact values for large amounts and preserves exact below threshold", () => {
+    expect(usd(215060.96, { compact: true })).toBe("$215.1K");
+    expect(usd(1_250_000, { compact: true })).toBe("$1.3M");
+    expect(usd(9_500, { compact: true })).toBe("$9,500");
+    expect(signedUsd(-42500, { compact: true })).toBe("−$42.5K");
   });
   it("shows two significant digits for sub-cent dust instead of $0.0000", () => {
     expect(usd(0.00002493)).toBe("$0.000025");

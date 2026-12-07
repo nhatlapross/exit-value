@@ -7,7 +7,7 @@
 **Paste a Solana wallet and see what it can really be sold for: paper value next to exit value, token by token, checked against live Jupiter quotes.**
 
 - Live app: https://exit-value-roan.vercel.app ([sample report](https://exit-value-roan.vercel.app/w/HhmZp65YmWSddyumkFcHDzaykYKCDeLMTSwJqnw9sbtH), [accuracy study](https://exit-value-roan.vercel.app/accuracy))
-- Demo video (3 min): `TODO: video URL`
+- Demo video (2:44): https://youtu.be/UpykJPm0j4s
 - Track: **Trading & Financial Markets** (Long Tail hackathon, CoinGecko × Solana)
 
 Wallets and portfolio trackers value every token at price × balance. For long-tail tokens the pools are too thin to sell at that price. Exit Value shows both numbers, explains the gap for each token, compares its own estimate with real executable quotes, and lets the owner plan and sign an exit.
